@@ -1,0 +1,2693 @@
+<!DOCTYPE html>
+<html lang="id" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>StudioBooth Pro — Photobooth &amp; Google Drive</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: UI + Modern Event & Watermark Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&amp;family=Archivo+Black&amp;family=Bebas+Neue&amp;family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,700;1,6..96,600&amp;family=Cinzel:wght@600;700;800&amp;family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&amp;family=DM+Serif+Display:ital@0;1&amp;family=Great+Vibes&amp;family=Inter:wght@400;500;600;700;800&amp;family=Montserrat:wght@500;600;700;800&amp;family=Outfit:wght@600;700;800&amp;family=Playfair+Display:ital,wght@0,600;0,700;1,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Poppins:wght@600;700;800&amp;family=Space+Mono:wght@400;700&amp;family=Syne:wght@700;800&amp;display=swap" rel="stylesheet">
+
+    <!-- QRCode.js for instant guest download QR codes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                        script: ['Great Vibes', 'cursive'],
+                        condensed: ['Bebas Neue', 'sans-serif'],
+                        montserrat: ['Montserrat', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace']
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#111115',
+                            850: '#18181f',
+                            800: '#22222c',
+                            700: '#2e2e3b'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111115;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e3b;
+            border-radius: 9999px;
+        }
+
+        /* Live camera container aspect ratios */
+        .camera-stage {
+            position: relative;
+            width: 100%;
+            min-height: 320px;
+            background: #050507;
+            overflow: hidden;
+            transition: aspect-ratio 0.25s ease;
+        }
+        .camera-stage.aspect-portrait {
+            aspect-ratio: 3 / 4;
+            max-height: 68vh;
+        }
+        .camera-stage.aspect-landscape {
+            aspect-ratio: 4 / 3;
+            max-height: 62vh;
+        }
+
+        video#camera-feed {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transform-origin: center center;
+            transition: transform 0.2s ease, filter 0.2s ease;
+            z-index: 1;
+        }
+        video#camera-feed.mirrored {
+            transform: scaleX(-1);
+        }
+        canvas#mobile-video-mirror {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            z-index: 2;
+            pointer-events: none;
+        }
+        canvas#mobile-video-mirror.mirrored {
+            transform: scaleX(-1);
+        }
+
+        /* Shutter flash animation */
+        @keyframes flashAnim {
+            0% { opacity: 0; }
+            20% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .shutter-flash-active {
+            animation: flashAnim 0.36s ease-out forwards;
+        }
+
+        /* Print styles for 4R paper */
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #print-area, #print-area * {
+                visibility: visible !important;
+            }
+            #print-area {
+                position: fixed !important;
+                inset: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #print-area img {
+                max-width: 100% !important;
+                max-height: 100% !important;
+                object-fit: contain !important;
+            }
+        }
+    </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Plus Jakarta Sans, Inter, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:Space Mono, monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-4{bottom:1rem}.right-4{right:1rem}.top-0{top:0px}.z-10{z-index:10}.z-20{z-index:20}.z-30{z-index:30}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.my-1{margin-top:0.25rem;margin-bottom:0.25rem}.my-auto{margin-top:auto;margin-bottom:auto}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mr-1{margin-right:0.25rem}.mt-1{margin-top:0.25rem}.mt-1\.5{margin-top:0.375rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.aspect-\[4\/3\]{aspect-ratio:4/3}.h-12{height:3rem}.h-2\.5{height:0.625rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-auto{height:auto}.h-full{height:100%}.max-h-\[420px\]{max-height:420px}.max-h-\[90vh\]{max-height:90vh}.min-h-screen{min-height:100vh}.w-12{width:3rem}.w-2\.5{width:0.625rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-auto{width:auto}.w-full{width:100%}.min-w-\[200px\]{min-width:200px}.max-w-2xl{max-width:42rem}.max-w-7xl{max-width:80rem}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.grid-rows-3{grid-template-rows:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-3\.5{gap:0.875rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-pre{white-space:pre}.break-all{word-break:break-all}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-0{border-width:0px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-emerald-500\/30{border-color:rgb(16 185 129 / 0.3)}.border-rose-500{--tw-border-opacity:1;border-color:rgb(244 63 94 / var(--tw-border-opacity, 1))}.border-rose-500\/30{border-color:rgb(244 63 94 / 0.3)}.border-rose-500\/50{border-color:rgb(244 63 94 / 0.5)}.border-white\/40{border-color:rgb(255 255 255 / 0.4)}.border-zinc-600{--tw-border-opacity:1;border-color:rgb(82 82 91 / var(--tw-border-opacity, 1))}.border-zinc-700{--tw-border-opacity:1;border-color:rgb(63 63 70 / var(--tw-border-opacity, 1))}.border-zinc-700\/70{border-color:rgb(63 63 70 / 0.7)}.border-zinc-700\/80{border-color:rgb(63 63 70 / 0.8)}.border-zinc-800{--tw-border-opacity:1;border-color:rgb(39 39 42 / var(--tw-border-opacity, 1))}.border-zinc-800\/80{border-color:rgb(39 39 42 / 0.8)}.border-zinc-800\/90{border-color:rgb(39 39 42 / 0.9)}.border-emerald-700\/70{border-color:rgb(4 120 87 / 0.7)}.bg-\[\#141418\]{--tw-bg-opacity:1;background-color:rgb(20 20 24 / var(--tw-bg-opacity, 1))}.bg-\[\#172554\]{--tw-bg-opacity:1;background-color:rgb(23 37 84 / var(--tw-bg-opacity, 1))}.bg-\[\#e6efe8\]{--tw-bg-opacity:1;background-color:rgb(230 239 232 / var(--tw-bg-opacity, 1))}.bg-\[\#f5ebd6\]{--tw-bg-opacity:1;background-color:rgb(245 235 214 / var(--tw-bg-opacity, 1))}.bg-\[\#faf6f0\]{--tw-bg-opacity:1;background-color:rgb(250 246 240 / var(--tw-bg-opacity, 1))}.bg-\[\#fde8e8\]{--tw-bg-opacity:1;background-color:rgb(253 232 232 / var(--tw-bg-opacity, 1))}.bg-black\/45{background-color:rgb(0 0 0 / 0.45)}.bg-black\/75{background-color:rgb(0 0 0 / 0.75)}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94 / var(--tw-bg-opacity, 1))}.bg-rose-500\/15{background-color:rgb(244 63 94 / 0.15)}.bg-rose-600{--tw-bg-opacity:1;background-color:rgb(225 29 72 / var(--tw-bg-opacity, 1))}.bg-rose-600\/20{background-color:rgb(225 29 72 / 0.2)}.bg-studio-800{--tw-bg-opacity:1;background-color:rgb(34 34 44 / var(--tw-bg-opacity, 1))}.bg-studio-850{--tw-bg-opacity:1;background-color:rgb(24 24 31 / var(--tw-bg-opacity, 1))}.bg-studio-850\/90{background-color:rgb(24 24 31 / 0.9)}.bg-studio-900{--tw-bg-opacity:1;background-color:rgb(17 17 21 / var(--tw-bg-opacity, 1))}.bg-studio-900\/95{background-color:rgb(17 17 21 / 0.95)}.bg-studio-950{--tw-bg-opacity:1;background-color:rgb(9 9 11 / var(--tw-bg-opacity, 1))}.bg-studio-950\/90{background-color:rgb(9 9 11 / 0.9)}.bg-transparent{background-color:transparent}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-zinc-800{--tw-bg-opacity:1;background-color:rgb(39 39 42 / var(--tw-bg-opacity, 1))}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.bg-emerald-950{--tw-bg-opacity:1;background-color:rgb(2 44 34 / var(--tw-bg-opacity, 1))}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-rose-500{--tw-gradient-from:#f43f5e var(--tw-gradient-from-position);--tw-gradient-to:rgb(244 63 94 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-rose-600{--tw-gradient-from:#e11d48 var(--tw-gradient-from-position);--tw-gradient-to:rgb(225 29 72 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.to-amber-500{--tw-gradient-to:#f59e0b var(--tw-gradient-to-position)}.to-amber-600{--tw-gradient-to:#d97706 var(--tw-gradient-to-position)}.object-cover{object-fit:cover}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.pb-3{padding-bottom:0.75rem}.pt-1{padding-top:0.25rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.text-center{text-align:center}.font-mono{font-family:Space Mono, monospace}.text-7xl{font-size:4.5rem;line-height:1}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-amber-500{--tw-text-opacity:1;color:rgb(245 158 11 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.text-emerald-500{--tw-text-opacity:1;color:rgb(16 185 129 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.text-rose-400{--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.text-rose-600{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.text-sky-500{--tw-text-opacity:1;color:rgb(14 165 233 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-zinc-100{--tw-text-opacity:1;color:rgb(244 244 245 / var(--tw-text-opacity, 1))}.text-zinc-200{--tw-text-opacity:1;color:rgb(228 228 231 / var(--tw-text-opacity, 1))}.text-zinc-300{--tw-text-opacity:1;color:rgb(212 212 216 / var(--tw-text-opacity, 1))}.text-zinc-400{--tw-text-opacity:1;color:rgb(161 161 170 / var(--tw-text-opacity, 1))}.text-zinc-500{--tw-text-opacity:1;color:rgb(113 113 122 / var(--tw-text-opacity, 1))}.text-zinc-600{--tw-text-opacity:1;color:rgb(82 82 91 / var(--tw-text-opacity, 1))}.accent-amber-500{accent-color:#f59e0b}.accent-rose-500{accent-color:#f43f5e}.opacity-0{opacity:0}.opacity-25{opacity:0.25}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-emerald-950\/50{--tw-shadow-color:rgb(2 44 34 / 0.5);--tw-shadow:var(--tw-shadow-colored)}.shadow-rose-950\/50{--tw-shadow-color:rgb(76 5 25 / 0.5);--tw-shadow:var(--tw-shadow-colored)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.ring-rose-500\/40{--tw-ring-color:rgb(244 63 94 / 0.4)}.drop-shadow-\[0_6px_24px_rgba\(0\2c 0\2c 0\2c 0\.85\)\]{--tw-drop-shadow:drop-shadow(0 6px 24px rgba(0,0,0,0.85));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:bg-emerald-500:hover{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-500:hover{--tw-bg-opacity:1;background-color:rgb(244 63 94 / var(--tw-bg-opacity, 1))}.hover\:bg-studio-700:hover{--tw-bg-opacity:1;background-color:rgb(46 46 59 / var(--tw-bg-opacity, 1))}.hover\:from-rose-500:hover{--tw-gradient-from:#f43f5e var(--tw-gradient-from-position);--tw-gradient-to:rgb(244 63 94 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-amber-500:hover{--tw-gradient-to:#f59e0b var(--tw-gradient-to-position)}.hover\:text-rose-300:hover{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:underline:hover{-webkit-text-decoration-line:underline;text-decoration-line:underline}.focus\:border-emerald-500:focus{--tw-border-opacity:1;border-color:rgb(16 185 129 / var(--tw-border-opacity, 1))}.focus\:border-rose-500:focus{--tw-border-opacity:1;border-color:rgb(244 63 94 / var(--tw-border-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-0:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}@media (min-width: 640px){.sm\:block{display:block}.sm\:flex-initial{flex:0 1 auto}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-8xl{font-size:6rem;line-height:1}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}@media (min-width: 1024px){.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}}</style></head>
+<body class="min-h-screen bg-studio-950 text-zinc-100 flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-studio-900/95 backdrop-blur border-b border-zinc-800/80 px-3 sm:px-6 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-950/50">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                        <circle cx="12" cy="13" r="3"></circle>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">StudioBooth Pro</h1>
+                        <span id="drive-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/70">Drive: Terhubung</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 hidden sm:block">Photobooth Kamera / HDMI Capture • Bingkai 4R &amp; Photo Strip • Original 3000×2003 px (300 DPI)</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openDriveSettingsModal()" class="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-zinc-100 flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <span>Pengaturan &amp; Drive</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast / Notification Banner -->
+    <div id="toast-banner" class="fixed bottom-4 right-4 z-50 max-w-sm pointer-events-none hidden">
+        <div id="toast-inner" class="px-4 py-3 rounded-2xl bg-studio-850 border border-zinc-700 shadow-2xl text-xs sm:text-sm font-semibold text-white flex items-center gap-2.5">
+            <span id="toast-dot" class="w-2.5 h-2.5 rounded-full shrink-0 bg-amber-400"></span>
+            <span id="toast-message">Mode Kamera Demo aktif</span>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- LEFT COLUMN: Live Camera + Session Controls + Thumbnails (7 cols) -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+
+            <!-- Camera Card -->
+            <div class="rounded-2xl bg-studio-900 border border-zinc-800/90 overflow-hidden shadow-xl">
+                <!-- Camera Top Toolbar -->
+                <div class="p-3 bg-studio-850/90 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <select id="camera-select" onchange="switchCameraDevice(this.value)" class="flex-1 bg-studio-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-rose-500">
+                            <option value="">Memuat daftar kamera...</option>
+                        </select>
+                        <button type="button" onclick="refreshCameraList()" class="p-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-zinc-200 transition" title="Refresh Kamera">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="toggleFacingMode()" class="px-2.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition">
+                            Depan/Belakang
+                        </button>
+                        <button type="button" id="btn-auto-light" onclick="toggleAutoLight()" class="px-2.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-emerald-300 transition" title="Otomatis menyesuaikan pencahayaan foto">Auto Cahaya: OFF</button>
+                        <button type="button" id="btn-mirror" onclick="toggleMirror()" class="px-2.5 py-2 rounded-xl bg-rose-600/20 border border-rose-500/50 text-[11px] font-bold text-rose-300 transition">Mirror: ON</button>
+                        <button type="button" id="btn-cam-orient" onclick="toggleOrientation()" class="px-2.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-amber-300 transition">Portrait</button>
+                        <button type="button" onclick="startVirtualCameraMode()" class="px-2.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-zinc-300 transition" title="Mode Kamera Demo tanpa kamera fisik">
+                            Demo Cam
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live View Stage -->
+                <div id="camera-stage" onclick="resumeMobileVideoPlayback()" class="camera-stage flex items-center justify-center aspect-portrait">
+                    <video id="camera-feed" autoplay="" playsinline="" webkit-playsinline="" muted="" class="mirrored hidden" style="filter: none;"></video>
+                    <canvas id="mobile-video-mirror" class="hidden mirrored" style="filter: none;"></canvas>
+                    <canvas id="virtual-cam-canvas" class="absolute inset-0 w-full h-full object-cover z-10" width="1500" height="1002" style="filter: none;"></canvas>
+
+                    <!-- Grid Guides Overlay -->
+                    <div id="camera-grid" class="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-25 z-10">
+                        <div class="border-r border-b border-white/40"></div>
+                        <div class="border-r border-b border-white/40"></div>
+                        <div class="border-b border-white/40"></div>
+                        <div class="border-r border-b border-white/40"></div>
+                        <div class="border-r border-b border-white/40"></div>
+                        <div class="border-b border-white/40"></div>
+                        <div class="border-r border-white/40"></div>
+                        <div class="border-r border-white/40"></div>
+                        <div></div>
+                    </div>
+
+                    <!-- Countdown Overlay -->
+                    <div id="countdown-overlay" class="hidden pointer-events-none absolute inset-0 bg-black/45 flex flex-col items-center justify-center z-20">
+                        <span id="countdown-slot-label" class="text-xs uppercase tracking-widest font-bold text-amber-300 mb-1">Pose 1</span>
+                        <span id="countdown-number" class="text-7xl sm:text-8xl font-extrabold text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)]">3</span>
+                    </div>
+
+                    <!-- Shutter Flash Overlay -->
+                    <div id="shutter-flash" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
+
+                    <!-- Fallback / Error State Overlay -->
+                    <div id="camera-fallback" class="absolute inset-0 bg-studio-950/90 p-5 flex flex-col items-center justify-center text-center z-20">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </div>
+                        <p id="camera-error-msg" class="text-xs sm:text-sm text-zinc-300 max-w-md mb-4">Izin kamera belum aktif (Requested device not found). Ketuk tombol di bawah untuk mengizinkan kamera HP.</p>
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <button type="button" onclick="initCamera()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">
+                                Aktifkan Kamera
+                            </button>
+                            <button type="button" onclick="startVirtualCameraMode()" class="px-4 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-zinc-200 transition">
+                                Gunakan Kamera Demo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lightroom Presets & Manual XMP Bar -->
+                <div class="p-3 bg-studio-900 border-t border-zinc-800 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Preset Lightroom</span>
+                        <label for="custom-xmp-input" class="cursor-pointer flex items-center gap-1 px-2.5 py-1 rounded-xl bg-studio-800 hover:bg-studio-700 border border-dashed border-zinc-600 text-[11px] font-semibold text-rose-300 transition" title="Muat file preset Lightroom (.xmp) secara manual">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                            </svg>
+                            <span>Muat .XMP</span>
+                        </label>
+                        <input id="custom-xmp-input" type="file" accept=".xmp,text/xml,application/xml" onchange="handleCustomXmpUpload(event)" class="hidden">
+                    </div>
+
+                    <div id="preset-buttons-container" class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setLightroomPreset('none')" data-preset="none" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-rose-600 text-white">Original</button>
+                        <button type="button" onclick="setLightroomPreset('peach-low')" data-preset="peach-low" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white">Peach Low</button>
+                        <button type="button" onclick="setLightroomPreset('peach-medium')" data-preset="peach-medium" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white">Peach Medium</button>
+                        <button type="button" onclick="setLightroomPreset('peach-high')" data-preset="peach-high" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white">Peach High</button>
+                        <button type="button" onclick="setLightroomPreset('clean-low')" data-preset="clean-low" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white">Clean Low</button>
+                        <button type="button" onclick="setLightroomPreset('clean-medium')" data-preset="clean-medium" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white">Clean Medium</button>
+                        <button type="button" onclick="setLightroomPreset('custom-xmp')" id="btn-preset-custom-xmp" data-preset="custom-xmp" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white hidden">Custom XMP</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Session Trigger, Timer & Slot Thumbnails -->
+            <div class="rounded-2xl bg-studio-900 border border-zinc-800/90 p-4 flex flex-col gap-4 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <!-- Timer Selector (includes 0d) -->
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-zinc-400 mr-1">Timer:</span>
+                        <button type="button" onclick="setTimerSeconds(0)" data-timer="0" class="timer-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white transition">0d</button>
+                        <button type="button" onclick="setTimerSeconds(3)" data-timer="3" class="timer-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white transition">3d</button>
+                        <button type="button" onclick="setTimerSeconds(5)" data-timer="5" class="timer-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white transition">5d</button>
+                        <button type="button" onclick="setTimerSeconds(10)" data-timer="10" class="timer-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white transition">10d</button>
+                    </div>
+
+                    <!-- Primary Session Buttons -->
+                    <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+                        <button type="button" onclick="resetSessionSlots()" class="px-3.5 py-2.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-zinc-200 transition">
+                            Reset
+                        </button>
+                        <button type="button" id="btn-start-session" onclick="startPhotoSession()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-rose-950/50 transition">
+                            Mulai Sesi Foto
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Slots Header & Manual Photo Upload -->
+                <div class="flex items-center justify-between gap-2 flex-wrap border-t border-zinc-800/80 pt-3">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-zinc-300">Slot Foto Sesi Ini</span>
+                        <span id="slot-counter-text" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-studio-800 text-amber-300 border border-zinc-700">0 / 4 Foto</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <label for="manual-photo-input" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-emerald-300 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            <span>Muat Foto Manual</span>
+                        </label>
+                        <input id="manual-photo-input" type="file" accept="image/*" multiple="" onchange="handleManualPhotosUpload(event)" class="hidden">
+                    </div>
+                </div>
+
+                <!-- Thumbnails Grid -->
+                <div id="thumbnails-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Frame / Layout / Branding + Final Canvas & Actions (5 cols) -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+
+            <!-- Template, Orientation, Background, Logo & Text Card -->
+            <div class="rounded-2xl bg-studio-900 border border-zinc-800/90 p-4 flex flex-col gap-3.5 shadow-xl">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="text-sm font-extrabold text-white">Template &amp; Bingkai</h2>
+
+                    <!-- Portrait / Landscape Pills -->
+                    <div class="inline-flex rounded-xl bg-studio-850 p-1 border border-zinc-700/80">
+                        <button type="button" id="orient-pill-portrait" onclick="setOrientation('portrait')" class="px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white transition">
+                            Portrait
+                        </button>
+                        <button type="button" id="orient-pill-landscape" onclick="setOrientation('landscape')" class="px-3 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">
+                            Landscape
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Layout Selector -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="setLayout('single')" data-layout="single" class="layout-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white border border-zinc-700/70 transition">
+                        4R Single (1)
+                    </button>
+                    <button type="button" onclick="setLayout('grid4')" data-layout="grid4" class="layout-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white border border-rose-500 transition">
+                        4R Grid (4)
+                    </button>
+                    <button type="button" onclick="setLayout('strip3')" data-layout="strip3" class="layout-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white border border-zinc-700/70 transition">
+                        Photo Strip (3)
+                    </button>
+                </div>
+
+                <!-- Frame Theme Swatches -->
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Tema Bingkai</label>
+                    <div id="theme-swatches" class="flex flex-wrap gap-2">
+                        <button type="button" onclick="setFrameTheme('cream')" data-theme="cream" class="theme-btn w-7 h-7 rounded-full bg-[#faf6f0] border-2 border-rose-500 ring-2 ring-rose-500/40 transition" title="Cream Elegan"></button>
+                        <button type="button" onclick="setFrameTheme('obsidian')" data-theme="obsidian" class="theme-btn w-7 h-7 rounded-full bg-[#141418] border-2 border-zinc-600 transition" title="Obsidian Hitam"></button>
+                        <button type="button" onclick="setFrameTheme('blush')" data-theme="blush" class="theme-btn w-7 h-7 rounded-full bg-[#fde8e8] border-2 border-zinc-600 transition" title="Blush Rose"></button>
+                        <button type="button" onclick="setFrameTheme('sage')" data-theme="sage" class="theme-btn w-7 h-7 rounded-full bg-[#e6efe8] border-2 border-zinc-600 transition" title="Sage Pastel"></button>
+                        <button type="button" onclick="setFrameTheme('midnight')" data-theme="midnight" class="theme-btn w-7 h-7 rounded-full bg-[#172554] border-2 border-zinc-600 transition" title="Midnight Blue"></button>
+                        <button type="button" onclick="setFrameTheme('champagne')" data-theme="champagne" class="theme-btn w-7 h-7 rounded-full bg-[#f5ebd6] border-2 border-zinc-600 transition" title="Champagne Gold"></button>
+                    </div>
+                </div>
+
+                <!-- Manual Background (Color & Image) + Custom Frame PNG -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <div class="bg-studio-850/90 border border-zinc-800 rounded-xl p-2.5 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-zinc-300">Background Manual</span>
+                            <button type="button" onclick="clearManualBackground()" class="text-[10px] font-bold text-rose-400 hover:text-rose-300">Reset</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="color" id="custom-bg-color" value="#faf6f0" oninput="handleManualBgColor(this.value)" class="w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer">
+                            <label for="custom-bg-image" class="flex-1 cursor-pointer text-center py-1.5 px-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-zinc-200 truncate">
+                                <span id="custom-bg-label">Upload BG</span>
+                            </label>
+                            <input id="custom-bg-image" type="file" accept="image/*" onchange="handleManualBgImage(event)" class="hidden">
+                        </div>
+                    </div>
+
+                    <div class="bg-studio-850/90 border border-zinc-800 rounded-xl p-2.5 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-zinc-300">Custom Frame PNG</span>
+                            <button type="button" onclick="clearCustomFrame()" class="text-[10px] font-bold text-rose-400 hover:text-rose-300">Hapus</button>
+                        </div>
+                        <label for="custom-frame-input" class="cursor-pointer text-center py-1.5 px-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-dashed border-zinc-600 text-[11px] font-bold text-amber-300 truncate">
+                            <span id="custom-frame-label">Upload Overlay PNG</span>
+                        </label>
+                        <input id="custom-frame-input" type="file" accept="image/png,image/*" onchange="handleCustomFrameUpload(event)" class="hidden">
+                    </div>
+                </div>
+
+                <!-- Event Text / Watermark + Font Family + Font Size -->
+                <div class="bg-studio-850/90 border border-zinc-800 rounded-xl p-3 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="event-text-input" class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Teks Acara / Watermark</label>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-300 cursor-pointer">
+                            <input type="checkbox" id="show-date-toggle" checked="" onchange="handleDateToggleChange()" class="rounded bg-studio-900 border-zinc-600 text-rose-600 focus:ring-0">
+                            <span>Hari &amp; Tanggal</span>
+                        </label>
+                    </div>
+
+                    <input type="text" id="event-text-input" value="THE WEDDING OF RAKA &amp; NADIA" oninput="handleEventTextChange()" placeholder="Masukkan nama acara / watermark..." class="w-full bg-studio-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-rose-500">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label for="font-family-select" class="block text-[10px] font-bold text-zinc-400 mb-1">Gaya Font</label>
+                            <select id="font-family-select" onchange="handleFontChange()" class="w-full bg-studio-950 border border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-rose-500">
+                                <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans (Modern Clean)</option>
+                                <option value="'Outfit', sans-serif">Outfit (Minimalist Geometric)</option>
+                                <option value="'Poppins', sans-serif">Poppins (Trendy Bold)</option>
+                                <option value="'Syne', sans-serif">Syne (Artistic Contemporary)</option>
+                                <option value="'Montserrat', sans-serif">Montserrat (Classic Modern)</option>
+                                <option value="'Cinzel', serif">Cinzel (Luxury Wedding)</option>
+                                <option value="'Cormorant Garamond', serif">Cormorant Garamond (Fine Art)</option>
+                                <option value="'Bodoni Moda', serif">Bodoni Moda (Vogue Editorial)</option>
+                                <option value="'DM Serif Display', serif">DM Serif Display (Chic Serif)</option>
+                                <option value="'Playfair Display', serif">Playfair Display (Elegant)</option>
+                                <option value="'Great Vibes', cursive">Great Vibes (Calligraphy)</option>
+                                <option value="'Alex Brush', cursive">Alex Brush (Signature Script)</option>
+                                <option value="'Bebas Neue', sans-serif">Bebas Neue (Poster Tall)</option>
+                                <option value="'Archivo Black', sans-serif">Archivo Black (Heavy Impact)</option>
+                                <option value="'Space Mono', monospace">Space Mono (Retro Mono)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between text-[10px] font-bold text-zinc-400 mb-1">
+                                <span>Ukuran Teks</span>
+                                <span id="font-size-label" class="text-rose-300">100%</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="adjustFontSize(-10)" class="px-2 py-1 rounded-lg bg-studio-800 hover:bg-studio-700 text-xs font-bold text-zinc-200">-</button>
+                                <input type="range" id="font-size-range" min="50" max="180" value="100" oninput="handleFontSizeSlider(this.value)" class="flex-1 accent-rose-500">
+                                <button type="button" onclick="adjustFontSize(10)" class="px-2 py-1 rounded-lg bg-studio-800 hover:bg-studio-700 text-xs font-bold text-zinc-200">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manual Logo Upload + Position + Size -->
+                <div class="bg-studio-850/90 border border-zinc-800 rounded-xl p-3 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Upload Logo Manual</span>
+                        <button type="button" onclick="clearManualLogo()" class="text-[10px] font-bold text-rose-400 hover:text-rose-300">Hapus Logo</button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <label for="custom-logo-input" class="flex-1 cursor-pointer py-1.5 px-3 rounded-xl bg-studio-800 hover:bg-studio-700 border border-dashed border-zinc-600 text-xs font-bold text-zinc-200 truncate text-center">
+                            <span id="custom-logo-label">Pilih File Logo (PNG/JPG/SVG)</span>
+                        </label>
+                        <input id="custom-logo-input" type="file" accept="image/*" onchange="handleCustomLogoUpload(event)" class="hidden">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label for="logo-position-select" class="block text-[10px] font-bold text-zinc-400 mb-1">Posisi Logo</label>
+                            <select id="logo-position-select" onchange="handleLogoSettingsChange()" class="w-full bg-studio-950 border border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-rose-500">
+                                <option value="left-text">Samping Kiri Teks</option>
+                                <option value="above-text">Atas Teks Acara</option>
+                                <option value="top-left">Pojok Kiri Atas</option>
+                                <option value="top-right">Pojok Kanan Atas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between text-[10px] font-bold text-zinc-400 mb-1">
+                                <span>Ukuran Logo</span>
+                                <span id="logo-scale-label" class="text-amber-300">100%</span>
+                            </div>
+                            <input type="range" id="logo-scale-range" min="50" max="180" value="100" oninput="handleLogoSettingsChange()" class="w-full accent-amber-500 mt-1.5">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Final Composite Preview & Export Actions -->
+            <div class="rounded-2xl bg-studio-900 border border-zinc-800/90 p-4 flex flex-col gap-3.5 shadow-xl">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-extrabold text-white">Pratinjau Hasil Akhir</h2>
+                    <span id="render-res-badge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-studio-800 text-zinc-300 border border-zinc-700">1200×1800 px</span>
+                </div>
+
+                <div class="w-full rounded-xl bg-studio-950 border border-zinc-800 p-3 flex items-center justify-center overflow-hidden">
+                    <canvas id="final-canvas" class="max-w-full max-h-[420px] w-auto h-auto rounded-lg shadow-2xl bg-white" width="1200" height="1800"></canvas>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" onclick="downloadComposite()" class="py-2.5 px-3 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-white transition">
+                        Unduh JPG
+                    </button>
+                    <button type="button" onclick="shareCompositeMobile()" class="py-2.5 px-3 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-amber-300 transition">
+                        Share HP
+                    </button>
+                    <button type="button" onclick="printComposite()" class="py-2.5 px-3 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-zinc-200 transition">
+                        Cetak 4R
+                    </button>
+                    <button type="button" id="btn-upload-drive" onclick="uploadToGoogleDrive(true)" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow-lg shadow-emerald-950/50 transition">
+                        Drive &amp; QR
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Hidden Print Container -->
+    <div id="print-area" class="hidden">
+        <img id="print-image" alt="Cetak 4R">
+    </div>
+
+    <!-- Google Drive Settings Modal -->
+    <div id="drive-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm p-4 flex items-center justify-center overflow-y-auto hidden">
+        <div class="w-full max-w-2xl rounded-2xl bg-studio-900 border border-zinc-700 p-5 shadow-2xl flex flex-col gap-4 my-auto max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-white">Pengaturan Google Drive &amp; Web App</h3>
+                    <p class="text-xs text-zinc-400">Hubungkan penyimpanan otomatis ke Google Drive (Original 3000×2003 px @ 300 DPI) dan buat QR Code tamu.</p>
+                </div>
+                <button type="button" onclick="closeDriveSettingsModal()" class="p-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 text-zinc-300">✕</button>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label for="drive-webapp-url" class="block text-xs font-bold text-zinc-300 mb-1">URL Google Apps Script Web App (/exec)</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="drive-webapp-url" oninput="normalizeDriveUrlInput()" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 bg-studio-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                        <button type="button" onclick="generateTemplateDriveUrl()" class="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-amber-300 shrink-0">
+                            Buat Template URL
+                        </button>
+                        <button type="button" onclick="testDriveConnection()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shrink-0">
+                            Tes Koneksi
+                        </button>
+                    </div>
+                    <p id="drive-test-result" class="text-[11px] text-zinc-400 mt-1">✓ Koneksi berhasil! Google Drive siap menerima foto.</p>
+                </div>
+
+                <!-- Share / Embed Config for Other Devices -->
+                <div class="bg-studio-850/90 border border-emerald-500/30 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                            <span class="text-xs font-bold text-emerald-300">Tanamkan URL untuk Perangkat Lain</span>
+                            <p class="text-[11px] text-zinc-400">Buka aplikasi di HP/tablet/PC lain dengan URL Web App &amp; nama folder yang sudah otomatis tertanam.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="copyShareableDeviceLink()" class="px-3 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-amber-300 transition">
+                                Salin Link Siap Pakai
+                            </button>
+                            <button type="button" onclick="exportHtmlWithEmbeddedDriveUrl()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white transition">
+                                Unduh HTML Tertanam
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="drive-folder-name" class="block text-xs font-bold text-zinc-300 mb-1">Nama Folder Tujuan di Google Drive</label>
+                    <input type="text" id="drive-folder-name" value="StudioBooth Photos" oninput="saveAppPreferences()" class="w-full bg-studio-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <!-- Separate Auto-Upload Checkboxes: Direct Send & Show QR -->
+                <div class="bg-studio-850 border border-zinc-800 rounded-xl p-3 flex flex-col gap-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-zinc-200">Auto-Upload Selesai Foto:</span>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
+                                <input type="checkbox" id="auto-upload-direct" onchange="saveAppPreferences()" class="rounded bg-studio-950 border-zinc-600 text-emerald-500 focus:ring-0">
+                                <span>Langsung Kirim</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-amber-300 cursor-pointer">
+                                <input type="checkbox" id="auto-upload-qr" onchange="saveAppPreferences()" class="rounded bg-studio-950 border-zinc-600 text-amber-500 focus:ring-0">
+                                <span>Tampilkan QR</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="border-t border-zinc-800 pt-2 flex items-center justify-between">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-sky-300 cursor-pointer">
+                            <input type="checkbox" id="upload-include-originals" checked="" onchange="saveAppPreferences()" class="rounded bg-studio-950 border-zinc-600 text-sky-500 focus:ring-0">
+                            <span>Kirim 2 Versi: File Hasil Edit + File Original (3000×2003 px, 300 DPI)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Google Apps Script Code.gs Helper -->
+                <div class="bg-studio-950 border border-zinc-800 rounded-xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-zinc-300">Kode Google Apps Script (Code.gs)</span>
+                        <button type="button" onclick="copyAppsScriptCode()" class="px-2.5 py-1 rounded-lg bg-studio-800 hover:bg-studio-700 text-[11px] font-bold text-rose-300">
+                            Salin Code.gs
+                        </button>
+                    </div>
+                    <pre id="apps-script-code" class="text-[11px] font-mono text-zinc-300 overflow-x-auto whitespace-pre leading-relaxed">function doGet(e) {
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', service: 'StudioBooth Drive Bridge' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var folderName = data.folderName || 'StudioBooth Photos';
+    var folders = DriveApp.getFoldersByName(folderName);
+    var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+    // 1. Simpan File Hasil Edit / Template Utama
+    var base64Data = data.imageBase64.split(',').pop();
+    var contentType = data.mimeType || 'image/jpeg';
+    var blob = Utilities.newBlob(Utilities.base64Decode(base64Data), contentType, data.filename || 'photobooth_EDIT.jpg');
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+    // 2. Simpan File Original Mentah (3000 x 2003 px @ 300 DPI)
+    var originalUrls = [];
+    if (data.originals &amp;&amp; Array.isArray(data.originals) &amp;&amp; data.originals.length &gt; 0) {
+      var origFolderName = folderName + ' - Original';
+      var origFolders = DriveApp.getFoldersByName(origFolderName);
+      var origFolder = origFolders.hasNext() ? origFolders.next() : folder.createFolder(origFolderName);
+
+      for (var i = 0; i &lt; data.originals.length; i++) {
+        var origItem = data.originals[i];
+        if (!origItem || !origItem.imageBase64) continue;
+        var origB64 = origItem.imageBase64.split(',').pop();
+        var origBlob = Utilities.newBlob(Utilities.base64Decode(origB64), contentType, origItem.filename || ('original_' + (i + 1) + '.jpg'));
+        var origFile = origFolder.createFile(origBlob);
+        origFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        originalUrls.push('https://drive.google.com/file/d/' + origFile.getId() + '/view?usp=sharing');
+      }
+    }
+
+    var fileId = file.getId();
+    var viewUrl = 'https://drive.google.com/file/d/' + fileId + '/view?usp=sharing';
+    var downloadUrl = 'https://drive.google.com/uc?export=download&amp;id=' + fileId;
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: true,
+        fileId: fileId,
+        viewUrl: viewUrl,
+        downloadUrl: downloadUrl,
+        originalCount: originalUrls.length
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ success: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+                <button type="button" onclick="saveDriveSettingsAndClose()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white transition">
+                    Simpan Pengaturan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Code Result Modal -->
+    <div id="qr-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm p-4 flex items-center justify-center">
+        <div class="w-full max-w-sm rounded-2xl bg-studio-900 border border-zinc-700 p-5 shadow-2xl flex flex-col items-center text-center gap-3">
+            <h3 class="text-base font-extrabold text-white">Scan QR Untuk Unduh Foto</h3>
+            <p id="qr-file-caption" class="text-xs text-zinc-400 break-all"></p>
+            <div id="qr-code-box" class="p-3 rounded-2xl bg-white my-1 flex items-center justify-center"></div>
+            <a id="qr-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-emerald-400 hover:underline break-all">
+                Buka Link Google Drive
+            </a>
+            <div class="flex items-center gap-2 w-full pt-2">
+                <button type="button" onclick="copyQrLink()" class="flex-1 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-xs font-bold text-zinc-200">
+                    Salin Link
+                </button>
+                <button type="button" onclick="closeQrModal()" class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        'use strict';
+
+        // ==========================================
+        // 1. STATE & CONSTANTS
+        // ==========================================
+        const STORAGE_KEY = 'studiobooth_pro_prefs_v1';
+
+        const DEFAULT_DRIVE_CONFIG = {
+            webAppUrl: 'https://script.google.com/macros/s/AKfycbxlNHHmQib76-aswV8wiJZMCfB6aca2UYul7msHZ9PBr9YhXHtuUkii0ZbPevRjDp5R6g/exec',
+            folderName: 'StudioBooth Photos'
+        };
+
+        function isValidAppsScriptUrl(url) {
+            if (!url || typeof url !== 'string') return false;
+            const trimmed = url.trim();
+            if (!trimmed || trimmed.includes('PASTE_DEPLOYMENT_ID_ANDA')) return false;
+            return /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/(exec|dev)/.test(trimmed);
+        }
+
+        const FRAME_THEMES = {
+            cream: { bg: '#faf6f0', text: '#1f1b18', subtext: '#6e6259', accent: '#b45309', cardBorder: '#e7dfd3' },
+            obsidian: { bg: '#141418', text: '#ffffff', subtext: '#a1a1aa', accent: '#f43f5e', cardBorder: '#27272a' },
+            blush: { bg: '#fde8e8', text: '#4a1c24', subtext: '#884a55', accent: '#be123c', cardBorder: '#f8cdd2' },
+            sage: { bg: '#e6efe8', text: '#1b3324', subtext: '#4b6b56', accent: '#15803d', cardBorder: '#c8ddd0' },
+            midnight: { bg: '#172554', text: '#f8fafc', subtext: '#93c5fd', accent: '#fbbf24', cardBorder: '#1e3a8a' },
+            champagne: { bg: '#f5ebd6', text: '#3b2f1e', subtext: '#7c6748', accent: '#a16207', cardBorder: '#e2d0ad' }
+        };
+
+        // Lightroom XMP Presets
+        const LIGHTROOM_PRESETS = {
+            none: {
+                label: 'Original',
+                cssFilter: 'none',
+                contrast: 0,
+                highlights: 0,
+                shadows: 0,
+                whites: 0,
+                blacks: 0,
+                saturation: 0,
+                tempShift: 0,
+                tintShift: 0,
+                shadowTintHue: 0,
+                shadowTintSat: 0,
+                highTintHue: 0,
+                highTintSat: 0,
+                midHue: 0,
+                midSat: 0,
+                redHue: 0,
+                redSat: 0,
+                greenHue: 0,
+                greenSat: 0,
+                blueHue: 0,
+                blueSat: 0,
+                rgbCurve: null,
+                redCurve: null,
+                greenCurve: null,
+                blueCurve: null
+            },
+            'peach-low': {
+                label: 'Peach Low',
+                cssFilter: 'contrast(1.04) saturate(0.95) brightness(1.03)',
+                contrast: 6,
+                highlights: -61,
+                shadows: 31,
+                whites: -26,
+                blacks: 26,
+                saturation: -5,
+                tempShift: 14,
+                tintShift: 5,
+                shadowTintHue: 49,
+                shadowTintSat: 2,
+                highTintHue: 199,
+                highTintSat: 3,
+                midHue: 266,
+                midSat: 1,
+                redHue: 22,
+                redSat: -4,
+                greenHue: 46,
+                greenSat: 3,
+                blueHue: -15,
+                blueSat: -8,
+                rgbCurve: [[5, 6], [39, 58], [90, 111], [142, 151], [196, 193], [216, 211], [255, 240]],
+                redCurve: [[0, 0], [43, 22], [113, 123], [178, 203], [255, 255]],
+                greenCurve: [[0, 0], [43, 22], [112, 121], [181, 201], [255, 255]],
+                blueCurve: [[0, 0], [43, 22], [114, 122], [179, 201], [255, 255]]
+            },
+            'peach-medium': {
+                label: 'Peach Medium',
+                cssFilter: 'contrast(0.96) saturate(0.92) brightness(1.04)',
+                contrast: -9,
+                highlights: 0,
+                shadows: 37,
+                whites: 0,
+                blacks: 29,
+                saturation: -8,
+                tempShift: -11,
+                tintShift: 7,
+                shadowTintHue: 47,
+                shadowTintSat: 2,
+                highTintHue: 207,
+                highTintSat: 4,
+                midHue: 266,
+                midSat: 2,
+                redHue: 22,
+                redSat: -4,
+                greenHue: 46,
+                greenSat: 3,
+                blueHue: -15,
+                blueSat: -8,
+                rgbCurve: [[5, 6], [39, 58], [90, 111], [142, 151], [196, 193], [216, 211], [255, 240]],
+                redCurve: [[0, 0], [43, 22], [113, 123], [178, 203], [255, 255]],
+                greenCurve: [[0, 0], [43, 22], [112, 121], [181, 201], [255, 255]],
+                blueCurve: [[0, 0], [43, 22], [114, 122], [179, 201], [255, 255]]
+            },
+            'peach-high': {
+                label: 'Peach High',
+                cssFilter: 'contrast(0.99) saturate(0.89) brightness(1.05)',
+                contrast: -1,
+                highlights: 0,
+                shadows: 46,
+                whites: 0,
+                blacks: 32,
+                saturation: -11,
+                tempShift: -11,
+                tintShift: 7,
+                shadowTintHue: 47,
+                shadowTintSat: 2,
+                highTintHue: 207,
+                highTintSat: 4,
+                midHue: 266,
+                midSat: 2,
+                redHue: 22,
+                redSat: -4,
+                greenHue: 46,
+                greenSat: 3,
+                blueHue: -15,
+                blueSat: -8,
+                rgbCurve: [[7, 0], [39, 58], [90, 111], [146, 160], [196, 193], [216, 211], [255, 240]],
+                redCurve: [[0, 0], [43, 22], [113, 123], [178, 203], [255, 255]],
+                greenCurve: [[0, 0], [43, 22], [112, 121], [181, 201], [255, 255]],
+                blueCurve: [[0, 0], [43, 22], [114, 122], [179, 201], [255, 255]]
+            },
+            'clean-low': {
+                label: 'Clean Low',
+                cssFilter: 'contrast(0.96) saturate(0.90) brightness(1.03)',
+                contrast: -9,
+                highlights: -36,
+                shadows: 15,
+                whites: -35,
+                blacks: 20,
+                saturation: -10,
+                tempShift: -8,
+                tintShift: 1,
+                shadowTintHue: 47,
+                shadowTintSat: 2,
+                highTintHue: 207,
+                highTintSat: 8,
+                midHue: 266,
+                midSat: 2,
+                redHue: 5,
+                redSat: -10,
+                greenHue: -21,
+                greenSat: -36,
+                blueHue: 0,
+                blueSat: -30,
+                rgbCurve: [[0, 6], [34, 49], [68, 90], [102, 120], [136, 147], [170, 173], [204, 202], [255, 241]],
+                redCurve: [[0, 0], [43, 22], [113, 123], [178, 203], [255, 255]],
+                greenCurve: [[0, 0], [43, 22], [112, 121], [181, 201], [255, 255]],
+                blueCurve: [[0, 0], [43, 22], [114, 122], [179, 201], [255, 255]]
+            },
+            'clean-medium': {
+                label: 'Clean Medium',
+                cssFilter: 'contrast(0.96) saturate(0.94) brightness(1.03)',
+                contrast: -9,
+                highlights: -30,
+                shadows: 15,
+                whites: -30,
+                blacks: 10,
+                saturation: 0,
+                tempShift: 0,
+                tintShift: 0,
+                shadowTintHue: 47,
+                shadowTintSat: 2,
+                highTintHue: 207,
+                highTintSat: 8,
+                midHue: 266,
+                midSat: 2,
+                redHue: 0,
+                redSat: 0,
+                greenHue: 0,
+                greenSat: 0,
+                blueHue: 0,
+                blueSat: 0,
+                rgbCurve: [[0, 6], [34, 49], [68, 90], [102, 120], [136, 147], [170, 173], [204, 202], [255, 241]],
+                redCurve: [[0, 0], [43, 22], [113, 123], [178, 203], [255, 255]],
+                greenCurve: [[0, 0], [43, 22], [112, 121], [181, 201], [255, 255]],
+                blueCurve: [[0, 0], [43, 22], [114, 122], [179, 201], [255, 255]]
+            },
+            'custom-xmp': null
+        };
+
+        const state = {
+            stream: null,
+            devices: [],
+            selectedDeviceId: '',
+            facingMode: 'user',
+            isMirrored: true,
+            autoLight: false,
+            isVirtualCamera: false,
+            virtualAnimId: null,
+            mobileMirrorAnimId: null,
+            orientation: 'portrait',
+            layout: 'grid4',
+            theme: 'cream',
+            customBgColor: '#faf6f0',
+            customBgDataUrl: '',
+            customBgImage: null,
+            customFrameDataUrl: '',
+            customFrameImage: null,
+            customLogoDataUrl: '',
+            customLogoImage: null,
+            logoPosition: 'left-text',
+            logoScale: 100,
+            eventText: 'THE WEDDING OF RAKA & NADIA',
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontScale: 100,
+            showDate: true,
+            timerSeconds: 3,
+            presetKey: 'none',
+            photos: [null, null, null, null],
+            isCapturing: false,
+            driveWebAppUrl: isValidAppsScriptUrl(DEFAULT_DRIVE_CONFIG.webAppUrl) ? DEFAULT_DRIVE_CONFIG.webAppUrl : '',
+            driveFolderName: DEFAULT_DRIVE_CONFIG.folderName || 'StudioBooth Photos',
+            autoUploadDirect: false,
+            autoUploadQr: true,
+            uploadIncludeOriginals: true,
+            lastUploadedUrl: '',
+            lastUploadedFilename: ''
+        };
+
+        // ==========================================
+        // 2. SAFE DOM & STORAGE HELPERS
+        // ==========================================
+        function el(id) {
+            return document.getElementById(id);
+        }
+
+        function setElText(id, text) {
+            const node = el(id);
+            if (node) node.textContent = text;
+        }
+
+        let toastTimeout = null;
+        function showToast(msg, type = 'info') {
+            const banner = el('toast-banner');
+            const dot = el('toast-dot');
+            setElText('toast-message', msg);
+            if (dot) {
+                dot.className = 'w-2.5 h-2.5 rounded-full shrink-0 ' +
+                    (type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-rose-500' : 'bg-amber-400');
+            }
+            if (banner) {
+                banner.classList.remove('hidden');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => banner.classList.add('hidden'), 3200);
+            }
+        }
+
+        function loadStoredImage(dataUrl) {
+            return new Promise((resolve) => {
+                if (!dataUrl) return resolve(null);
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = dataUrl;
+            });
+        }
+
+        /**
+         * Embeds 300 DPI (300 px/inch) density metadata into a JPEG Data URL
+         * by writing JFIF APP0 header units=1 (dots per inch), Xdensity=300, Ydensity=300.
+         */
+        function setJpegDpi300(jpegDataUrl) {
+            try {
+                if (!jpegDataUrl || !jpegDataUrl.startsWith('data:image/jpeg;base64,')) {
+                    return jpegDataUrl;
+                }
+                const base64 = jpegDataUrl.split(',')[1];
+                const binaryStr = atob(base64);
+                const len = binaryStr.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binaryStr.charCodeAt(i);
+                }
+
+                if (
+                    bytes[0] === 0xFF && bytes[1] === 0xD8 &&
+                    bytes[2] === 0xFF && bytes[3] === 0xE0 &&
+                    bytes[6] === 0x4A && bytes[7] === 0x46 && bytes[8] === 0x49 && bytes[9] === 0x46 && bytes[10] === 0x00
+                ) {
+                    bytes[13] = 0x01;
+                    bytes[14] = 0x01;
+                    bytes[15] = 0x2C;
+                    bytes[16] = 0x01;
+                    bytes[17] = 0x2C;
+
+                    let outBinary = '';
+                    const chunkSize = 0x8000;
+                    for (let i = 0; i < bytes.length; i += chunkSize) {
+                        outBinary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+                    }
+                    return 'data:image/jpeg;base64,' + btoa(outBinary);
+                }
+                return jpegDataUrl;
+            } catch (_) {
+                return jpegDataUrl;
+            }
+        }
+
+        function saveAppPreferences() {
+            const basePrefs = {
+                selectedDeviceId: state.selectedDeviceId,
+                facingMode: state.facingMode,
+                isMirrored: state.isMirrored,
+                autoLight: state.autoLight,
+                orientation: state.orientation,
+                layout: state.layout,
+                theme: state.theme,
+                customBgColor: state.customBgColor,
+                logoPosition: state.logoPosition,
+                logoScale: state.logoScale,
+                eventText: state.eventText,
+                fontFamily: state.fontFamily,
+                fontScale: state.fontScale,
+                showDate: state.showDate,
+                timerSeconds: state.timerSeconds,
+                presetKey: state.presetKey,
+                customXmp: LIGHTROOM_PRESETS['custom-xmp'],
+                driveWebAppUrl: state.driveWebAppUrl,
+                driveFolderName: state.driveFolderName,
+                autoUploadDirect: state.autoUploadDirect,
+                autoUploadQr: state.autoUploadQr,
+                uploadIncludeOriginals: state.uploadIncludeOriginals,
+                lastUploadedUrl: state.lastUploadedUrl,
+                lastUploadedFilename: state.lastUploadedFilename
+            };
+
+            const fullPrefs = {
+                ...basePrefs,
+                customBgDataUrl: state.customBgDataUrl,
+                customFrameDataUrl: state.customFrameDataUrl,
+                customLogoDataUrl: state.customLogoDataUrl
+            };
+
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(fullPrefs));
+            } catch (e) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(basePrefs));
+                } catch (_) {}
+            }
+        }
+
+        function applyAllControlStatesToUI() {
+            const stage = el('camera-stage');
+            if (stage) {
+                stage.classList.remove('aspect-portrait', 'aspect-landscape');
+                stage.classList.add(state.orientation === 'portrait' ? 'aspect-portrait' : 'aspect-landscape');
+            }
+
+            const video = el('camera-feed');
+            const mCanvas = el('mobile-video-mirror');
+            if (video) {
+                video.classList.toggle('mirrored', !!state.isMirrored);
+            }
+            if (mCanvas) {
+                mCanvas.classList.toggle('mirrored', !!state.isMirrored);
+            }
+
+            const btnMirror = el('btn-mirror');
+            if (btnMirror) {
+                btnMirror.textContent = `Mirror: ${state.isMirrored ? 'ON' : 'OFF'}`;
+                btnMirror.className = state.isMirrored
+                    ? 'px-2.5 py-2 rounded-xl bg-rose-600/20 border border-rose-500/50 text-[11px] font-bold text-rose-300 transition'
+                    : 'px-2.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-zinc-300 transition';
+            }
+
+            const btnAutoLight = el('btn-auto-light');
+            if (btnAutoLight) {
+                btnAutoLight.textContent = `Auto Cahaya: ${state.autoLight ? 'ON' : 'OFF'}`;
+                btnAutoLight.className = state.autoLight
+                    ? 'px-2.5 py-2 rounded-xl bg-emerald-600/25 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 transition'
+                    : 'px-2.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-zinc-700 text-[11px] font-bold text-emerald-300 transition';
+            }
+
+            setElText('btn-cam-orient', state.orientation === 'portrait' ? 'Portrait' : 'Landscape');
+
+            const pillPortrait = el('orient-pill-portrait');
+            const pillLandscape = el('orient-pill-landscape');
+            if (pillPortrait && pillLandscape) {
+                if (state.orientation === 'portrait') {
+                    pillPortrait.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white transition';
+                    pillLandscape.className = 'px-3 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+                } else {
+                    pillLandscape.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white transition';
+                    pillPortrait.className = 'px-3 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+                }
+            }
+
+            document.querySelectorAll('.layout-btn').forEach((btn) => {
+                const isSelected = btn.getAttribute('data-layout') === state.layout;
+                btn.className = isSelected
+                    ? 'layout-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white border border-rose-500 transition'
+                    : 'layout-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white border border-zinc-700/70 transition';
+            });
+
+            document.querySelectorAll('.theme-btn').forEach((btn) => {
+                const isSelected = btn.getAttribute('data-theme') === state.theme && !state.customBgDataUrl;
+                btn.classList.toggle('border-rose-500', isSelected);
+                btn.classList.toggle('ring-2', isSelected);
+                btn.classList.toggle('ring-rose-500/40', isSelected);
+                btn.classList.toggle('border-zinc-600', !isSelected);
+            });
+
+            if (el('custom-bg-color')) {
+                el('custom-bg-color').value = state.customBgColor || '#faf6f0';
+            }
+
+            document.querySelectorAll('.timer-btn').forEach((btn) => {
+                const sec = parseInt(btn.getAttribute('data-timer'), 10);
+                const isSelected = sec === state.timerSeconds;
+                btn.className = isSelected
+                    ? 'timer-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white transition'
+                    : 'timer-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-studio-800 text-zinc-300 hover:text-white transition';
+            });
+
+            const customXmpBtn = el('btn-preset-custom-xmp');
+            if (customXmpBtn) {
+                if (LIGHTROOM_PRESETS['custom-xmp']) {
+                    customXmpBtn.classList.remove('hidden');
+                    customXmpBtn.textContent = LIGHTROOM_PRESETS['custom-xmp'].label || 'Custom XMP';
+                } else {
+                    customXmpBtn.classList.add('hidden');
+                }
+            }
+            document.querySelectorAll('.preset-btn').forEach((btn) => {
+                const pKey = btn.getAttribute('data-preset');
+                const isSelected = pKey === state.presetKey;
+                btn.className = isSelected
+                    ? 'preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-rose-600 text-white'
+                    : 'preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition bg-studio-800 text-zinc-300 hover:text-white';
+                if (pKey === 'custom-xmp' && !LIGHTROOM_PRESETS['custom-xmp']) {
+                    btn.classList.add('hidden');
+                }
+            });
+
+            if (el('event-text-input')) el('event-text-input').value = state.eventText;
+            if (el('font-family-select')) el('font-family-select').value = state.fontFamily;
+            if (el('font-size-range')) el('font-size-range').value = state.fontScale;
+            setElText('font-size-label', `${state.fontScale}%`);
+            if (el('show-date-toggle')) el('show-date-toggle').checked = state.showDate;
+
+            if (el('logo-position-select')) el('logo-position-select').value = state.logoPosition;
+            if (el('logo-scale-range')) el('logo-scale-range').value = state.logoScale;
+            setElText('logo-scale-label', `${state.logoScale}%`);
+
+            updateDriveBadge();
+            updateResolutionBadge();
+            updateLivePreviewFilter();
+        }
+
+        async function loadAppPreferences() {
+            try {
+                if (isValidAppsScriptUrl(DEFAULT_DRIVE_CONFIG.webAppUrl)) {
+                    state.driveWebAppUrl = DEFAULT_DRIVE_CONFIG.webAppUrl.trim().replace(/\/dev$/, '/exec');
+                }
+                if (DEFAULT_DRIVE_CONFIG.folderName) {
+                    state.driveFolderName = DEFAULT_DRIVE_CONFIG.folderName;
+                }
+
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const prefs = JSON.parse(raw);
+                    if (typeof prefs.selectedDeviceId === 'string') state.selectedDeviceId = prefs.selectedDeviceId;
+                    if (typeof prefs.facingMode === 'string') state.facingMode = prefs.facingMode;
+                    if (typeof prefs.isMirrored === 'boolean') state.isMirrored = prefs.isMirrored;
+                    if (typeof prefs.autoLight === 'boolean') state.autoLight = prefs.autoLight;
+                    if (prefs.orientation === 'portrait' || prefs.orientation === 'landscape') state.orientation = prefs.orientation;
+                    if (['single', 'grid4', 'strip3'].includes(prefs.layout)) state.layout = prefs.layout;
+                    if (typeof prefs.theme === 'string') state.theme = prefs.theme;
+                    if (typeof prefs.customBgColor === 'string') state.customBgColor = prefs.customBgColor;
+                    if (typeof prefs.logoPosition === 'string') state.logoPosition = prefs.logoPosition;
+                    if (typeof prefs.logoScale === 'number') state.logoScale = prefs.logoScale;
+                    if (typeof prefs.eventText === 'string') state.eventText = prefs.eventText;
+                    if (typeof prefs.fontFamily === 'string') state.fontFamily = prefs.fontFamily;
+                    if (typeof prefs.fontScale === 'number') state.fontScale = prefs.fontScale;
+                    if (typeof prefs.showDate === 'boolean') state.showDate = prefs.showDate;
+                    if (typeof prefs.timerSeconds === 'number') state.timerSeconds = prefs.timerSeconds;
+                    if (prefs.customXmp) LIGHTROOM_PRESETS['custom-xmp'] = prefs.customXmp;
+                    if (typeof prefs.presetKey === 'string') state.presetKey = prefs.presetKey;
+                    if (isValidAppsScriptUrl(prefs.driveWebAppUrl)) {
+                        state.driveWebAppUrl = prefs.driveWebAppUrl.trim().replace(/\/dev$/, '/exec');
+                    }
+                    if (typeof prefs.driveFolderName === 'string' && prefs.driveFolderName.trim()) {
+                        state.driveFolderName = prefs.driveFolderName.trim();
+                    }
+                    if (typeof prefs.autoUploadDirect === 'boolean') state.autoUploadDirect = prefs.autoUploadDirect;
+                    if (typeof prefs.autoUploadQr === 'boolean') state.autoUploadQr = prefs.autoUploadQr;
+                    if (typeof prefs.uploadIncludeOriginals === 'boolean') state.uploadIncludeOriginals = prefs.uploadIncludeOriginals;
+                    if (typeof prefs.lastUploadedUrl === 'string') state.lastUploadedUrl = prefs.lastUploadedUrl;
+                    if (typeof prefs.lastUploadedFilename === 'string') state.lastUploadedFilename = prefs.lastUploadedFilename;
+
+                    if (prefs.customBgDataUrl) {
+                        state.customBgDataUrl = prefs.customBgDataUrl;
+                        state.customBgImage = await loadStoredImage(prefs.customBgDataUrl);
+                    }
+                    if (prefs.customFrameDataUrl) {
+                        state.customFrameDataUrl = prefs.customFrameDataUrl;
+                        state.customFrameImage = await loadStoredImage(prefs.customFrameDataUrl);
+                    }
+                    if (prefs.customLogoDataUrl) {
+                        state.customLogoDataUrl = prefs.customLogoDataUrl;
+                        state.customLogoImage = await loadStoredImage(prefs.customLogoDataUrl);
+                    }
+                }
+
+                applyDriveConfigFromQueryParams();
+            } catch (e) {
+                console.warn('Gagal memuat preferensi:', e);
+            }
+            applyAllControlStatesToUI();
+        }
+
+        function syncDriveUrlToBrowserAddress() {
+            try {
+                if (!state.driveWebAppUrl) return;
+                const urlObj = new URL(window.location.href);
+                urlObj.searchParams.set('driveUrl', state.driveWebAppUrl);
+                urlObj.searchParams.set('folder', state.driveFolderName || 'StudioBooth Photos');
+                window.history.replaceState(null, '', urlObj.toString());
+            } catch (_) {}
+        }
+
+        function applyDriveConfigFromQueryParams() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const hashParams = window.location.hash.includes('?')
+                    ? new URLSearchParams(window.location.hash.split('?')[1])
+                    : new URLSearchParams();
+
+                const qDriveUrl = params.get('driveUrl') || hashParams.get('driveUrl');
+                const qFolder = params.get('folder') || hashParams.get('folder');
+                const qEvent = params.get('event') || hashParams.get('event');
+
+                let updated = false;
+                if (qDriveUrl && qDriveUrl.trim()) {
+                    state.driveWebAppUrl = qDriveUrl.trim().replace(/\/dev$/, '/exec');
+                    updated = true;
+                }
+                if (qFolder && qFolder.trim()) {
+                    state.driveFolderName = qFolder.trim();
+                    updated = true;
+                }
+                if (qEvent && qEvent.trim()) {
+                    state.eventText = qEvent.trim();
+                    updated = true;
+                }
+                if (updated) {
+                    saveAppPreferences();
+                }
+            } catch (_) {}
+        }
+
+        // ==========================================
+        // 3. CAMERA STREAM & DEVICE MANAGEMENT
+        // ==========================================
+        function stopCurrentStream() {
+            state.isVirtualCamera = false;
+            if (state.virtualAnimId) {
+                cancelAnimationFrame(state.virtualAnimId);
+                state.virtualAnimId = null;
+            }
+            if (state.mobileMirrorAnimId) {
+                cancelAnimationFrame(state.mobileMirrorAnimId);
+                state.mobileMirrorAnimId = null;
+            }
+            const mCanvas = el('mobile-video-mirror');
+            if (mCanvas) mCanvas.classList.add('hidden');
+            if (state.stream) {
+                state.stream.getTracks().forEach((track) => {
+                    try { track.stop(); } catch (_) {}
+                });
+                state.stream = null;
+            }
+        }
+
+        function resumeMobileVideoPlayback() {
+            const video = el('camera-feed');
+            if (video && video.srcObject && video.paused) {
+                video.muted = true;
+                video.play().catch(() => {});
+            }
+        }
+
+        function startMobileCanvasBackupRenderer(video) {
+            const mCanvas = el('mobile-video-mirror');
+            if (!mCanvas || !video) return;
+            if (state.mobileMirrorAnimId) {
+                cancelAnimationFrame(state.mobileMirrorAnimId);
+                state.mobileMirrorAnimId = null;
+            }
+
+            const ctx = mCanvas.getContext('2d');
+            const drawTick = () => {
+                if (!state.stream || state.isVirtualCamera) return;
+                if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+                    if (mCanvas.width !== video.videoWidth || mCanvas.height !== video.videoHeight) {
+                        mCanvas.width = video.videoWidth;
+                        mCanvas.height = video.videoHeight;
+                    }
+                    mCanvas.classList.remove('hidden');
+                    ctx.drawImage(video, 0, 0, mCanvas.width, mCanvas.height);
+                }
+                state.mobileMirrorAnimId = requestAnimationFrame(drawTick);
+            };
+            state.mobileMirrorAnimId = requestAnimationFrame(drawTick);
+        }
+
+        async function refreshCameraList() {
+            const select = el('camera-select');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+            try {
+                const allDevices = await navigator.mediaDevices.enumerateDevices();
+                const videoInputs = allDevices.filter((d) => d.kind === 'videoinput');
+                state.devices = videoInputs;
+
+                if (select) {
+                    select.innerHTML = '';
+                    if (videoInputs.length === 0) {
+                        const opt = document.createElement('option');
+                        opt.value = '';
+                        opt.textContent = 'Tidak ada kamera terdeteksi';
+                        select.appendChild(opt);
+                    } else {
+                        videoInputs.forEach((dev, idx) => {
+                            const opt = document.createElement('option');
+                            opt.value = dev.deviceId;
+                            opt.textContent = dev.label || `Kamera ${idx + 1}`;
+                            if (dev.deviceId === state.selectedDeviceId) {
+                                opt.selected = true;
+                            }
+                            select.appendChild(opt);
+                        });
+                    }
+                }
+            } catch (e) {
+                console.warn('Gagal memuat daftar kamera:', e);
+            }
+        }
+
+        async function initCamera(preferredDeviceId = '') {
+            const video = el('camera-feed');
+            const vCanvas = el('virtual-cam-canvas');
+            const mCanvas = el('mobile-video-mirror');
+            const fallback = el('camera-fallback');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                startVirtualCameraMode();
+                showToast('Browser memblokir akses kamera (butuh HTTPS). Mode Demo dibuka.', 'info');
+                return;
+            }
+
+            stopCurrentStream();
+
+            const attemptConfigs = [];
+            if (preferredDeviceId) {
+                attemptConfigs.push({ deviceId: { exact: preferredDeviceId } });
+                attemptConfigs.push({ deviceId: { ideal: preferredDeviceId } });
+            }
+            attemptConfigs.push({ facingMode: state.facingMode });
+            attemptConfigs.push({ facingMode: state.facingMode === 'user' ? 'environment' : 'user' });
+            attemptConfigs.push(true);
+
+            let stream = null;
+            let lastErr = null;
+
+            for (const videoOpt of attemptConfigs) {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: videoOpt,
+                        audio: false
+                    });
+                    if (stream) break;
+                } catch (err) {
+                    lastErr = err;
+                }
+            }
+
+            if (!stream) {
+                console.warn('Gagal membuka kamera otomatis:', lastErr);
+                startVirtualCameraMode();
+                if (fallback) fallback.classList.remove('hidden');
+                setElText('camera-error-msg', 'Izin kamera belum aktif (' + ((lastErr && lastErr.message) || 'Izin ditolak') + '). Ketuk tombol di bawah untuk mengizinkan kamera HP.');
+                return;
+            }
+
+            state.stream = stream;
+
+            const activeTrack = stream.getVideoTracks()[0];
+            if (activeTrack && activeTrack.getSettings) {
+                const settings = activeTrack.getSettings();
+                if (settings.deviceId) {
+                    state.selectedDeviceId = settings.deviceId;
+                }
+            }
+
+            if (fallback) fallback.classList.add('hidden');
+            if (vCanvas) vCanvas.classList.add('hidden');
+            if (mCanvas) mCanvas.classList.add('hidden');
+
+            if (video) {
+                video.setAttribute('playsinline', '');
+                video.setAttribute('webkit-playsinline', '');
+                video.setAttribute('muted', '');
+                video.setAttribute('autoplay', '');
+                video.playsInline = true;
+                video.muted = true;
+                video.autoplay = true;
+                video.classList.remove('hidden');
+                video.srcObject = stream;
+
+                const onStreamReady = () => {
+                    video.play().catch(() => {});
+                    startMobileCanvasBackupRenderer(video);
+                };
+
+                video.onloadedmetadata = onStreamReady;
+                video.onloadeddata = onStreamReady;
+                video.oncanplay = onStreamReady;
+
+                try {
+                    await video.play();
+                    startMobileCanvasBackupRenderer(video);
+                } catch (_) {
+                    const resumeOnTouch = () => {
+                        video.play().catch(() => {});
+                        startMobileCanvasBackupRenderer(video);
+                        document.removeEventListener('touchstart', resumeOnTouch);
+                        document.removeEventListener('click', resumeOnTouch);
+                    };
+                    document.addEventListener('touchstart', resumeOnTouch, { once: true });
+                    document.addEventListener('click', resumeOnTouch, { once: true });
+                }
+            }
+
+            await refreshCameraList();
+            updateLivePreviewFilter();
+        }
+
+        function switchCameraDevice(deviceId) {
+            state.selectedDeviceId = deviceId;
+            saveAppPreferences();
+            initCamera(deviceId);
+        }
+
+        function toggleFacingMode() {
+            state.selectedDeviceId = '';
+            state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+            state.isMirrored = state.facingMode === 'user';
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            initCamera('');
+        }
+
+        function toggleMirror() {
+            state.isMirrored = !state.isMirrored;
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+        }
+
+        function toggleAutoLight() {
+            state.autoLight = !state.autoLight;
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            updateCompositeCanvas();
+            showToast(state.autoLight ? 'Auto Cahaya diaktifkan' : 'Auto Cahaya dimatikan', 'info');
+        }
+
+        function startVirtualCameraMode() {
+            stopCurrentStream();
+            state.isVirtualCamera = true;
+            const fallback = el('camera-fallback');
+            const video = el('camera-feed');
+            const vCanvas = el('virtual-cam-canvas');
+            if (fallback) fallback.classList.add('hidden');
+            if (video) video.classList.add('hidden');
+            if (vCanvas) {
+                vCanvas.classList.remove('hidden');
+                vCanvas.width = 1500;
+                vCanvas.height = 1002;
+                const ctx = vCanvas.getContext('2d');
+                let tick = 0;
+                const renderLoop = () => {
+                    if (!state.isVirtualCamera) return;
+                    tick += 0.025;
+                    const w = vCanvas.width;
+                    const h = vCanvas.height;
+                    const grad = ctx.createLinearGradient(0, 0, w, h);
+                    grad.addColorStop(0, '#1e1b4b');
+                    grad.addColorStop(0.5, '#831843');
+                    grad.addColorStop(1, '#78350f');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, w, h);
+
+                    for (let i = 0; i < 6; i++) {
+                        const bx = w * 0.5 + Math.cos(tick + i * 1.1) * 300;
+                        const by = h * 0.5 + Math.sin(tick * 0.8 + i) * 200;
+                        ctx.beginPath();
+                        ctx.arc(bx, by, 80 + i * 15, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+                        ctx.fill();
+                    }
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textAlign = 'center';
+                    ctx.font = '800 50px "Plus Jakarta Sans", sans-serif';
+                    ctx.fillText('STUDIOBOOTH DEMO CAMERA', w / 2, h / 2 - 18);
+                    ctx.font = '500 28px "Space Mono", monospace';
+                    ctx.fillStyle = '#fde68a';
+                    ctx.fillText(new Date().toLocaleTimeString('id-ID'), w / 2, h / 2 + 36);
+
+                    state.virtualAnimId = requestAnimationFrame(renderLoop);
+                };
+                renderLoop();
+            }
+            showToast('Mode Kamera Demo aktif', 'info');
+        }
+
+        // ==========================================
+        // 4. LIGHTROOM PRESETS, XMP PARSER & AUTO LIGHT
+        // ==========================================
+        function setLightroomPreset(key) {
+            if (!LIGHTROOM_PRESETS[key]) return;
+            state.presetKey = key;
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function updateLivePreviewFilter() {
+            const preset = LIGHTROOM_PRESETS[state.presetKey] || LIGHTROOM_PRESETS.none;
+            const filters = [];
+            if (preset && preset.cssFilter && preset.cssFilter !== 'none') {
+                filters.push(preset.cssFilter);
+            }
+            if (state.autoLight) {
+                filters.push('brightness(1.08) contrast(1.05)');
+            }
+            const filterStr = filters.length ? filters.join(' ') : 'none';
+            const video = el('camera-feed');
+            const mCanvas = el('mobile-video-mirror');
+            const vCanvas = el('virtual-cam-canvas');
+            if (video) video.style.filter = filterStr;
+            if (mCanvas) mCanvas.style.filter = filterStr;
+            if (vCanvas) vCanvas.style.filter = filterStr;
+        }
+
+        function handleCustomXmpUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const xmlText = String(e.target.result || '');
+                    const parsed = parseLightroomXmp(xmlText, file.name.replace(/\.xmp$/i, ''));
+                    LIGHTROOM_PRESETS['custom-xmp'] = parsed;
+                    setLightroomPreset('custom-xmp');
+                    showToast(`Preset "${parsed.label}" dimuat!`, 'success');
+                } catch (err) {
+                    showToast('Gagal membaca file XMP: ' + err.message, 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function parseLightroomXmp(xmlText, fallbackName) {
+            const getNumAttr = (name, def = 0) => {
+                const m = xmlText.match(new RegExp(`crs:${name}="([^"]+)"`, 'i'));
+                return m ? parseFloat(m[1]) || def : def;
+            };
+            const parseCurve = (tagName) => {
+                const block = xmlText.match(new RegExp(`<crs:${tagName}>([\\s\\S]*?)<\\/crs:${tagName}>`, 'i'));
+                if (!block) return null;
+                const items = [...block[1].matchAll(/<rdf:li>\s*(\d+)\s*,\s*(\d+)\s*<\/rdf:li>/gi)];
+                if (items.length < 2) return null;
+                return items.map((m) => [parseInt(m[1], 10), parseInt(m[2], 10)]);
+            };
+
+            const contrast = getNumAttr('Contrast2012', 0);
+            const highlights = getNumAttr('Highlights2012', 0);
+            const shadows = getNumAttr('Shadows2012', 0);
+            const whites = getNumAttr('Whites2012', 0);
+            const blacks = getNumAttr('Blacks2012', 0);
+            const saturation = getNumAttr('Saturation', 0);
+            const tempShift = getNumAttr('IncrementalTemperature', 0);
+            const tintShift = getNumAttr('IncrementalTint', 0);
+
+            const cVal = (1 + contrast / 250).toFixed(2);
+            const sVal = (1 + saturation / 150).toFixed(2);
+            const bVal = (1 + (shadows - blacks * 0.2) / 600).toFixed(2);
+
+            return {
+                label: fallbackName || 'Custom XMP',
+                cssFilter: `contrast(${cVal}) saturate(${sVal}) brightness(${bVal})`,
+                contrast,
+                highlights,
+                shadows,
+                whites,
+                blacks,
+                saturation,
+                tempShift,
+                tintShift,
+                shadowTintHue: getNumAttr('SplitToningShadowHue', 0),
+                shadowTintSat: getNumAttr('SplitToningShadowSaturation', 0),
+                highTintHue: getNumAttr('SplitToningHighlightHue', 0),
+                highTintSat: getNumAttr('SplitToningHighlightSaturation', 0),
+                midHue: getNumAttr('ColorGradeMidtoneHue', 0),
+                midSat: getNumAttr('ColorGradeMidtoneSat', 0),
+                redHue: getNumAttr('RedHue', 0),
+                redSat: getNumAttr('RedSaturation', 0),
+                greenHue: getNumAttr('GreenHue', 0),
+                greenSat: getNumAttr('GreenSaturation', 0),
+                blueHue: getNumAttr('BlueHue', 0),
+                blueSat: getNumAttr('BlueSaturation', 0),
+                rgbCurve: parseCurve('ToneCurvePV2012'),
+                redCurve: parseCurve('ToneCurvePV2012Red'),
+                greenCurve: parseCurve('ToneCurvePV2012Green'),
+                blueCurve: parseCurve('ToneCurvePV2012Blue')
+            };
+        }
+
+        function buildCurveLUT(points) {
+            const lut = new Uint8Array(256);
+            if (!points || points.length < 2) {
+                for (let i = 0; i < 256; i++) lut[i] = i;
+                return lut;
+            }
+            const sorted = [...points].sort((a, b) => a[0] - b[0]);
+            for (let x = 0; x < 256; x++) {
+                if (x <= sorted[0][0]) {
+                    lut[x] = sorted[0][1];
+                } else if (x >= sorted[sorted.length - 1][0]) {
+                    lut[x] = sorted[sorted.length - 1][1];
+                } else {
+                    for (let j = 0; j < sorted.length - 1; j++) {
+                        const [x0, y0] = sorted[j];
+                        const [x1, y1] = sorted[j + 1];
+                        if (x >= x0 && x <= x1) {
+                            const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);
+                            lut[x] = Math.max(0, Math.min(255, Math.round(y0 + t * (y1 - y0))));
+                            break;
+                        }
+                    }
+                }
+            }
+            return lut;
+        }
+
+        function applyPresetAndAutoLightToCanvas(sourceCanvas) {
+            const preset = LIGHTROOM_PRESETS[state.presetKey] || LIGHTROOM_PRESETS.none;
+            const hasPreset = state.presetKey !== 'none' && preset;
+            if (!hasPreset && !state.autoLight) return sourceCanvas;
+
+            const out = document.createElement('canvas');
+            out.width = sourceCanvas.width;
+            out.height = sourceCanvas.height;
+            const ctx = out.getContext('2d');
+            ctx.drawImage(sourceCanvas, 0, 0);
+
+            const imgData = ctx.getImageData(0, 0, out.width, out.height);
+            const data = imgData.data;
+            const len = data.length;
+
+            let lumSum = 0;
+            let sampleCount = 0;
+            if (state.autoLight) {
+                for (let i = 0; i < len; i += 16) {
+                    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                    lumSum += lum;
+                    sampleCount++;
+                }
+            }
+            const avgLum = sampleCount > 0 ? lumSum / sampleCount : 128;
+            const autoGain = state.autoLight ? Math.max(0.78, Math.min(1.45, 136 / Math.max(45, avgLum))) : 1;
+            const autoShadowLift = state.autoLight && avgLum < 120 ? (120 - avgLum) * 0.22 : 0;
+
+            const masterLut = hasPreset ? buildCurveLUT(preset.rgbCurve) : null;
+            const redLut = hasPreset ? buildCurveLUT(preset.redCurve) : null;
+            const greenLut = hasPreset ? buildCurveLUT(preset.greenCurve) : null;
+            const blueLut = hasPreset ? buildCurveLUT(preset.blueCurve) : null;
+
+            const contrastFactor = hasPreset ? (1 + preset.contrast / 180) : 1;
+            const satFactor = hasPreset ? (1 + preset.saturation / 120) : 1;
+            const tempR = hasPreset ? preset.tempShift * 0.65 : 0;
+            const tempB = hasPreset ? -preset.tempShift * 0.65 : 0;
+            const tintG = hasPreset ? -preset.tintShift * 0.45 : 0;
+            const shadowBoost = hasPreset ? preset.shadows * 0.22 : 0;
+            const highRecover = hasPreset ? preset.highlights * 0.22 : 0;
+
+            for (let i = 0; i < len; i += 4) {
+                let r = data[i];
+                let g = data[i + 1];
+                let b = data[i + 2];
+
+                if (state.autoLight) {
+                    const lum0 = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                    const shadowWeight = Math.pow(1 - lum0, 2);
+                    r = r * autoGain + autoShadowLift * shadowWeight;
+                    g = g * autoGain + autoShadowLift * shadowWeight;
+                    b = b * autoGain + autoShadowLift * shadowWeight;
+                }
+
+                if (hasPreset) {
+                    r += tempR;
+                    g += tintG;
+                    b += tempB;
+
+                    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                    const sMask = Math.pow(1 - Math.min(1, Math.max(0, lum)), 2);
+                    const hMask = Math.pow(Math.min(1, Math.max(0, lum)), 2);
+                    const toneDelta = shadowBoost * sMask + highRecover * hMask;
+                    r += toneDelta;
+                    g += toneDelta;
+                    b += toneDelta;
+
+                    r = (r - 128) * contrastFactor + 128;
+                    g = (g - 128) * contrastFactor + 128;
+                    b = (b - 128) * contrastFactor + 128;
+
+                    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    r = gray + (r - gray) * satFactor;
+                    g = gray + (g - gray) * satFactor;
+                    b = gray + (b - gray) * satFactor;
+
+                    r = masterLut[Math.max(0, Math.min(255, Math.round(r)))];
+                    g = masterLut[Math.max(0, Math.min(255, Math.round(g)))];
+                    b = masterLut[Math.max(0, Math.min(255, Math.round(b)))];
+
+                    r = redLut[r];
+                    g = greenLut[g];
+                    b = blueLut[b];
+                }
+
+                data[i] = Math.max(0, Math.min(255, Math.round(r)));
+                data[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
+                data[i + 2] = Math.max(0, Math.min(255, Math.round(b)));
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+            return out;
+        }
+
+        // ==========================================
+        // 5. AUDIO FEEDBACK & CAPTURE SESSION
+        // ==========================================
+        let audioCtx = null;
+        function playTone(freq = 880, duration = 0.11, type = 'sine') {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (_) {}
+        }
+
+        function triggerShutterFlash() {
+            const flash = el('shutter-flash');
+            if (!flash) return;
+            flash.classList.remove('shutter-flash-active');
+            void flash.offsetWidth;
+            flash.classList.add('shutter-flash-active');
+            playTone(1320, 0.08, 'triangle');
+        }
+
+        function setTimerSeconds(sec) {
+            state.timerSeconds = sec;
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+        }
+
+        function getRequiredSlotCount() {
+            if (state.layout === 'single') return 1;
+            if (state.layout === 'strip3') return 3;
+            return 4;
+        }
+
+        function runCountdown(slotIndex) {
+            return new Promise((resolve) => {
+                const sec = state.timerSeconds;
+                if (sec <= 0) {
+                    resolve();
+                    return;
+                }
+                const overlay = el('countdown-overlay');
+                setElText('countdown-slot-label', `Pose ${slotIndex + 1} dari ${getRequiredSlotCount()}`);
+                if (overlay) overlay.classList.remove('hidden');
+
+                let remaining = sec;
+                setElText('countdown-number', String(remaining));
+                playTone(660, 0.1);
+
+                const interval = setInterval(() => {
+                    remaining--;
+                    if (remaining > 0) {
+                        setElText('countdown-number', String(remaining));
+                        playTone(660, 0.1);
+                    } else {
+                        clearInterval(interval);
+                        if (overlay) overlay.classList.add('hidden');
+                        resolve();
+                    }
+                }, 1000);
+            });
+        }
+
+        function captureCurrentFrameToDataUrl() {
+            const video = el('camera-feed');
+            const vCanvas = el('virtual-cam-canvas');
+            const source = state.isVirtualCamera ? vCanvas : video;
+            if (!source) return null;
+
+            const srcW = state.isVirtualCamera ? vCanvas.width : (video.videoWidth || 1500);
+            const srcH = state.isVirtualCamera ? vCanvas.height : (video.videoHeight || 1002);
+            if (!srcW || !srcH) return null;
+
+            const isPortrait = state.orientation === 'portrait';
+            const outW = isPortrait ? 2003 : 3000;
+            const outH = isPortrait ? 3000 : 2003;
+            const targetRatio = outW / outH;
+
+            let cropW = srcW;
+            let cropH = srcH;
+            if (srcW / srcH > targetRatio) {
+                cropW = Math.round(srcH * targetRatio);
+            } else {
+                cropH = Math.round(srcW / targetRatio);
+            }
+            const sx = Math.round((srcW - cropW) / 2);
+            const sy = Math.round((srcH - cropH) / 2);
+
+            const cap = document.createElement('canvas');
+            cap.width = outW;
+            cap.height = outH;
+            const ctx = cap.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            if (state.isMirrored && !state.isVirtualCamera) {
+                ctx.translate(outW, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(source, sx, sy, cropW, cropH, 0, 0, outW, outH);
+
+            const rawJpeg = cap.toDataURL('image/jpeg', 0.95);
+            return setJpegDpi300(rawJpeg);
+        }
+
+        async function captureSingleSlot(slotIndex) {
+            await runCountdown(slotIndex);
+            triggerShutterFlash();
+            const dataUrl = captureCurrentFrameToDataUrl();
+            if (!dataUrl) {
+                showToast('Gagal menangkap gambar dari kamera', 'error');
+                return;
+            }
+            const img = await loadStoredImage(dataUrl);
+            state.photos[slotIndex] = { dataUrl, img };
+            renderSlotThumbnails();
+            updateCompositeCanvas();
+        }
+
+        async function startPhotoSession() {
+            if (state.isCapturing) return;
+            state.isCapturing = true;
+            const btn = el('btn-start-session');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Sedang Memotret...';
+            }
+
+            const total = getRequiredSlotCount();
+            for (let i = 0; i < total; i++) {
+                await captureSingleSlot(i);
+                if (i < total - 1) {
+                    await new Promise((r) => setTimeout(r, 550));
+                }
+            }
+
+            state.isCapturing = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Mulai Sesi Foto';
+            }
+            showToast('Sesi foto selesai!', 'success');
+
+            if (state.autoUploadDirect && state.driveWebAppUrl) {
+                await uploadToGoogleDrive(state.autoUploadQr);
+            }
+        }
+
+        async function retakeSlot(index) {
+            if (state.isCapturing) return;
+            state.isCapturing = true;
+            await captureSingleSlot(index);
+            state.isCapturing = false;
+            showToast(`Pose ${index + 1} berhasil difoto ulang`, 'success');
+        }
+
+        function resetSessionSlots() {
+            state.photos = [null, null, null, null];
+            renderSlotThumbnails();
+            updateCompositeCanvas();
+            showToast('Slot foto direset', 'info');
+        }
+
+        function handleManualPhotosUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+            const total = getRequiredSlotCount();
+
+            let loaded = 0;
+            files.slice(0, total).forEach((file, idx) => {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const dataUrl = String(e.target.result || '');
+                    const img = await loadStoredImage(dataUrl);
+                    let targetIdx = state.photos.slice(0, total).findIndex((p) => !p);
+                    if (targetIdx === -1) targetIdx = idx % total;
+                    state.photos[targetIdx] = { dataUrl, img };
+                    loaded++;
+                    if (loaded === Math.min(files.length, total)) {
+                        renderSlotThumbnails();
+                        updateCompositeCanvas();
+                        showToast(`${loaded} foto manual dimuat ke bingkai`, 'success');
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+            event.target.value = '';
+        }
+
+        function renderSlotThumbnails() {
+            const grid = el('thumbnails-grid');
+            const total = getRequiredSlotCount();
+            const filledCount = state.photos.slice(0, total).filter(Boolean).length;
+            setElText('slot-counter-text', `${filledCount} / ${total} Foto`);
+            if (!grid) return;
+
+            grid.innerHTML = '';
+            for (let i = 0; i < total; i++) {
+                const item = state.photos[i];
+                const card = document.createElement('div');
+                card.className = 'relative rounded-xl bg-studio-950 border border-zinc-800 overflow-hidden aspect-[4/3] flex flex-col items-center justify-center group';
+
+                if (item && item.dataUrl) {
+                    card.innerHTML = `
+                        <img src="${item.dataUrl}" alt="Pose ${i + 1}" class="w-full h-full object-cover">
+                        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-1.5 flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-white">Pose ${i + 1}</span>
+                            <button type="button" onclick="retakeSlot(${i})" class="px-2 py-0.5 rounded-md bg-rose-600 hover:bg-rose-500 text-[10px] font-bold text-white">Retake</button>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <span class="text-xs font-bold text-zinc-500">Pose ${i + 1}</span>
+                        <span class="text-[10px] text-zinc-600">Kosong</span>
+                    `;
+                }
+                grid.appendChild(card);
+            }
+        }
+
+        // ==========================================
+        // 6. TEMPLATE, ORIENTATION, BACKGROUND & LOGO CONTROLS
+        // ==========================================
+        function setOrientation(orient) {
+            state.orientation = orient;
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function toggleOrientation() {
+            setOrientation(state.orientation === 'portrait' ? 'landscape' : 'portrait');
+        }
+
+        function setLayout(layout) {
+            state.layout = layout;
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            renderSlotThumbnails();
+            updateCompositeCanvas();
+        }
+
+        function setFrameTheme(themeKey) {
+            state.theme = themeKey;
+            state.customBgDataUrl = '';
+            state.customBgImage = null;
+            setElText('custom-bg-label', 'Upload BG');
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleManualBgColor(hex) {
+            state.customBgColor = hex;
+            state.customBgDataUrl = '';
+            state.customBgImage = null;
+            setElText('custom-bg-label', 'Upload BG');
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleManualBgImage(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = String(e.target.result || '');
+                state.customBgDataUrl = dataUrl;
+                state.customBgImage = await loadStoredImage(dataUrl);
+                setElText('custom-bg-label', file.name);
+                applyAllControlStatesToUI();
+                saveAppPreferences();
+                updateCompositeCanvas();
+                showToast('Background manual diterapkan', 'success');
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function clearManualBackground() {
+            state.customBgDataUrl = '';
+            state.customBgImage = null;
+            state.customBgColor = FRAME_THEMES[state.theme] ? FRAME_THEMES[state.theme].bg : '#faf6f0';
+            setElText('custom-bg-label', 'Upload BG');
+            applyAllControlStatesToUI();
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleCustomFrameUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = String(e.target.result || '');
+                state.customFrameDataUrl = dataUrl;
+                state.customFrameImage = await loadStoredImage(dataUrl);
+                setElText('custom-frame-label', file.name);
+                saveAppPreferences();
+                updateCompositeCanvas();
+                showToast('Custom Frame PNG diterapkan', 'success');
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function clearCustomFrame() {
+            state.customFrameDataUrl = '';
+            state.customFrameImage = null;
+            setElText('custom-frame-label', 'Upload Overlay PNG');
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleCustomLogoUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = String(e.target.result || '');
+                state.customLogoDataUrl = dataUrl;
+                state.customLogoImage = await loadStoredImage(dataUrl);
+                setElText('custom-logo-label', file.name);
+                saveAppPreferences();
+                updateCompositeCanvas();
+                showToast('Logo manual diterapkan', 'success');
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function clearManualLogo() {
+            state.customLogoDataUrl = '';
+            state.customLogoImage = null;
+            setElText('custom-logo-label', 'Pilih File Logo (PNG/JPG/SVG)');
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleLogoSettingsChange() {
+            if (el('logo-position-select')) state.logoPosition = el('logo-position-select').value;
+            if (el('logo-scale-range')) state.logoScale = parseInt(el('logo-scale-range').value, 10) || 100;
+            setElText('logo-scale-label', `${state.logoScale}%`);
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleEventTextChange() {
+            if (el('event-text-input')) state.eventText = el('event-text-input').value;
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleFontChange() {
+            if (el('font-family-select')) state.fontFamily = el('font-family-select').value;
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function handleFontSizeSlider(val) {
+            state.fontScale = parseInt(val, 10) || 100;
+            setElText('font-size-label', `${state.fontScale}%`);
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function adjustFontSize(delta) {
+            const next = Math.max(50, Math.min(180, state.fontScale + delta));
+            if (el('font-size-range')) el('font-size-range').value = next;
+            handleFontSizeSlider(next);
+        }
+
+        function handleDateToggleChange() {
+            if (el('show-date-toggle')) state.showDate = el('show-date-toggle').checked;
+            saveAppPreferences();
+            updateCompositeCanvas();
+        }
+
+        function getCanvasDimensions() {
+            const isPortrait = state.orientation === 'portrait';
+            if (state.layout === 'strip3') {
+                return isPortrait ? { width: 600, height: 1800 } : { width: 1800, height: 600 };
+            }
+            return isPortrait ? { width: 1200, height: 1800 } : { width: 1800, height: 1200 };
+        }
+
+        function updateResolutionBadge() {
+            const { width, height } = getCanvasDimensions();
+            setElText('render-res-badge', `${width}×${height} px`);
+        }
+
+        // ==========================================
+        // 7. COMPOSITE CANVAS RENDERING ENGINE
+        // ==========================================
+        function drawImageCover(ctx, img, x, y, w, h) {
+            const iw = img.naturalWidth || img.width;
+            const ih = img.naturalHeight || img.height;
+            if (!iw || !ih) return;
+            const scale = Math.max(w / iw, h / ih);
+            const nw = iw * scale;
+            const nh = ih * scale;
+            const cx = x + (w - nw) / 2;
+            const cy = y + (h - nh) / 2;
+            ctx.drawImage(img, cx, cy, nw, nh);
+        }
+
+        function formatIndonesianDate() {
+            return new Intl.DateTimeFormat('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }).format(new Date());
+        }
+
+        function updateCompositeCanvas() {
+            const canvas = el('final-canvas');
+            if (!canvas) return;
+            const { width, height } = getCanvasDimensions();
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+
+            const themeObj = FRAME_THEMES[state.theme] || FRAME_THEMES.cream;
+            const useCustomColor = state.customBgColor && state.customBgColor !== themeObj.bg && !state.customBgDataUrl;
+            const bgColor = useCustomColor ? state.customBgColor : themeObj.bg;
+
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, width, height);
+            if (state.customBgImage) {
+                drawImageCover(ctx, state.customBgImage, 0, 0, width, height);
+            }
+
+            const isPortrait = state.orientation === 'portrait';
+            const pad = Math.round(Math.min(width, height) * 0.045);
+            const gap = Math.round(pad * 0.65);
+            const footerHeight = state.layout === 'strip3' && !isPortrait
+                ? Math.round(height * 0.22)
+                : Math.round(height * 0.14);
+
+            const contentX = pad;
+            const contentY = pad;
+            const contentW = width - pad * 2;
+            const contentH = height - pad * 2 - footerHeight;
+
+            const slotsRects = [];
+            if (state.layout === 'single') {
+                slotsRects.push({ x: contentX, y: contentY, w: contentW, h: contentH });
+            } else if (state.layout === 'grid4') {
+                const cellW = Math.floor((contentW - gap) / 2);
+                const cellH = Math.floor((contentH - gap) / 2);
+                slotsRects.push({ x: contentX, y: contentY, w: cellW, h: cellH });
+                slotsRects.push({ x: contentX + cellW + gap, y: contentY, w: cellW, h: cellH });
+                slotsRects.push({ x: contentX, y: contentY + cellH + gap, w: cellW, h: cellH });
+                slotsRects.push({ x: contentX + cellW + gap, y: contentY + cellH + gap, w: cellW, h: cellH });
+            } else if (state.layout === 'strip3') {
+                if (isPortrait) {
+                    const cellH = Math.floor((contentH - gap * 2) / 3);
+                    for (let i = 0; i < 3; i++) {
+                        slotsRects.push({ x: contentX, y: contentY + i * (cellH + gap), w: contentW, h: cellH });
+                    }
+                } else {
+                    const cellW = Math.floor((contentW - gap * 2) / 3);
+                    for (let i = 0; i < 3; i++) {
+                        slotsRects.push({ x: contentX + i * (cellW + gap), y: contentY, w: cellW, h: contentH });
+                    }
+                }
+            }
+
+            for (let i = 0; i < slotsRects.length; i++) {
+                const rect = slotsRects[i];
+                const photoItem = state.photos[i];
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 12);
+                ctx.clip();
+
+                if (photoItem && photoItem.img) {
+                    const off = document.createElement('canvas');
+                    off.width = rect.w;
+                    off.height = rect.h;
+                    const offCtx = off.getContext('2d');
+                    drawImageCover(offCtx, photoItem.img, 0, 0, rect.w, rect.h);
+                    const processed = applyPresetAndAutoLightToCanvas(off);
+                    ctx.drawImage(processed, rect.x, rect.y, rect.w, rect.h);
+                } else {
+                    ctx.fillStyle = 'rgba(128, 128, 128, 0.14)';
+                    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+                    ctx.fillStyle = themeObj.subtext;
+                    ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`POSE ${i + 1}`, rect.x + rect.w / 2, rect.y + rect.h / 2);
+                }
+                ctx.restore();
+
+                ctx.strokeStyle = themeObj.cardBorder;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 12);
+                ctx.stroke();
+            }
+
+            if (state.customFrameImage) {
+                ctx.drawImage(state.customFrameImage, 0, 0, width, height);
+            }
+
+            const footerCenterX = width / 2;
+            const footerCenterY = height - pad - footerHeight / 2 + 6;
+            const baseFontSize = state.layout === 'strip3' && isPortrait ? 30 : 42;
+            const scaledFontSize = Math.round(baseFontSize * (state.fontScale / 100));
+            const titleText = (state.eventText || '').trim();
+            const dateText = state.showDate ? formatIndonesianDate() : '';
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            let logoDrawW = 0;
+            let logoDrawH = 0;
+            if (state.customLogoImage) {
+                const lw = state.customLogoImage.naturalWidth || state.customLogoImage.width;
+                const lh = state.customLogoImage.naturalHeight || state.customLogoImage.height;
+                const maxLogoH = Math.round(footerHeight * 0.56 * (state.logoScale / 100));
+                const ratio = lw && lh ? lw / lh : 1;
+                logoDrawH = maxLogoH;
+                logoDrawW = Math.round(maxLogoH * ratio);
+            }
+
+            if (state.customLogoImage && (state.logoPosition === 'top-left' || state.logoPosition === 'top-right')) {
+                const lx = state.logoPosition === 'top-left' ? pad + 16 : width - pad - logoDrawW - 16;
+                const ly = pad + 16;
+                ctx.drawImage(state.customLogoImage, lx, ly, logoDrawW, logoDrawH);
+            }
+
+            ctx.font = `700 ${scaledFontSize}px ${state.fontFamily}`;
+            const textMetrics = ctx.measureText(titleText);
+            let textBlockCenterX = footerCenterX;
+            let titleY = dateText ? footerCenterY - Math.round(scaledFontSize * 0.34) : footerCenterY;
+
+            if (state.customLogoImage && state.logoPosition === 'left-text' && titleText) {
+                const spacing = 18;
+                const totalGroupW = logoDrawW + spacing + textMetrics.width;
+                const groupStartX = footerCenterX - totalGroupW / 2;
+                ctx.drawImage(state.customLogoImage, groupStartX, footerCenterY - logoDrawH / 2, logoDrawW, logoDrawH);
+                textBlockCenterX = groupStartX + logoDrawW + spacing + textMetrics.width / 2;
+            } else if (state.customLogoImage && state.logoPosition === 'above-text') {
+                const logoY = titleY - logoDrawH - 8;
+                ctx.drawImage(state.customLogoImage, footerCenterX - logoDrawW / 2, Math.max(height - footerHeight - pad, logoY), logoDrawW, logoDrawH);
+                titleY += Math.round(logoDrawH * 0.35);
+            }
+
+            if (titleText) {
+                ctx.fillStyle = themeObj.text;
+                ctx.font = `700 ${scaledFontSize}px ${state.fontFamily}`;
+                ctx.fillText(titleText, textBlockCenterX, titleY);
+            }
+
+            if (dateText) {
+                const dateFontSize = Math.max(16, Math.round(scaledFontSize * 0.44));
+                const dateY = titleText ? titleY + Math.round(scaledFontSize * 0.72) : footerCenterY;
+                ctx.fillStyle = themeObj.subtext;
+                ctx.font = `600 ${dateFontSize}px "Plus Jakarta Sans", sans-serif`;
+                ctx.fillText(dateText, textBlockCenterX, dateY);
+            }
+        }
+
+        // ==========================================
+        // 8. EXPORT, SHARE, PRINT & GOOGLE DRIVE
+        // ==========================================
+        function buildEventFilename() {
+            const rawTitle = (state.eventText || 'STUDIOBOOTH').trim();
+            const cleanTitle = rawTitle
+                .replace(/[^a-zA-Z0-9\s_-]/g, '')
+                .replace(/\s+/g, '_')
+                .replace(/_+/g, '_')
+                .toUpperCase() || 'STUDIOBOOTH';
+            const now = new Date();
+            const pad2 = (n) => String(n).padStart(2, '0');
+            const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+            return `${cleanTitle}_${stamp}.jpg`;
+        }
+
+        function downloadComposite() {
+            const canvas = el('final-canvas');
+            if (!canvas) return;
+            const filename = buildEventFilename();
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = setJpegDpi300(canvas.toDataURL('image/jpeg', 0.94));
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`Foto diunduh: ${filename}`, 'success');
+        }
+
+        async function shareCompositeMobile() {
+            const canvas = el('final-canvas');
+            if (!canvas) return;
+            const filename = buildEventFilename();
+            try {
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+                const file = new File([blob], filename, { type: 'image/jpeg' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: state.eventText || 'StudioBooth Photo'
+                    });
+                } else {
+                    downloadComposite();
+                }
+            } catch (err) {
+                if (err && err.name !== 'AbortError') {
+                    downloadComposite();
+                }
+            }
+        }
+
+        function printComposite() {
+            const canvas = el('final-canvas');
+            const printImg = el('print-image');
+            if (!canvas || !printImg) return;
+            printImg.src = canvas.toDataURL('image/jpeg', 0.96);
+            printImg.onload = () => window.print();
+        }
+
+        function openDriveSettingsModal() {
+            const modal = el('drive-modal');
+            if (el('drive-webapp-url')) el('drive-webapp-url').value = state.driveWebAppUrl;
+            if (el('drive-folder-name')) el('drive-folder-name').value = state.driveFolderName;
+            if (el('auto-upload-direct')) el('auto-upload-direct').checked = state.autoUploadDirect;
+            if (el('auto-upload-qr')) el('auto-upload-qr').checked = state.autoUploadQr;
+            if (el('upload-include-originals')) el('upload-include-originals').checked = state.uploadIncludeOriginals;
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeDriveSettingsModal() {
+            const modal = el('drive-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function normalizeDriveUrlInput() {
+            const input = el('drive-webapp-url');
+            if (!input) return;
+            let val = input.value.trim();
+            if (val.endsWith('/dev')) {
+                val = val.replace(/\/dev$/, '/exec');
+                input.value = val;
+            }
+            state.driveWebAppUrl = val;
+            updateDriveBadge();
+            saveAppPreferences();
+        }
+
+        function generateTemplateDriveUrl() {
+            const input = el('drive-webapp-url');
+            if (!input) return;
+            const current = input.value.trim();
+            const idMatch = current.match(/\/s\/([a-zA-Z0-9_-]+)/);
+            if (idMatch) {
+                input.value = `https://script.google.com/macros/s/${idMatch[1]}/exec`;
+                normalizeDriveUrlInput();
+                setElText('drive-test-result', 'URL berhasil diformat otomatis ke endpoint /exec.');
+            } else {
+                window.open('https://script.google.com/home/start', '_blank', 'noopener,noreferrer');
+                setElText('drive-test-result', 'Tab Google Apps Script dibuka. Tempel Code.gs → Deploy Web App → salin URL /exec ke kolom di atas.');
+            }
+        }
+
+        async function testDriveConnection() {
+            normalizeDriveUrlInput();
+            const url = state.driveWebAppUrl;
+            if (!url) {
+                setElText('drive-test-result', 'Masukkan URL Web App terlebih dahulu.');
+                return;
+            }
+            setElText('drive-test-result', 'Menguji koneksi ke Google Apps Script...');
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                const data = await res.json();
+                if (data && data.status === 'ok') {
+                    setElText('drive-test-result', '✓ Koneksi berhasil! Google Drive siap menerima foto.');
+                    saveAppPreferences();
+                    updateDriveBadge();
+                } else {
+                    setElText('drive-test-result', 'Endpoint merespons, pastikan deployment menggunakan Code.gs terbaru.');
+                }
+            } catch (err) {
+                setElText('drive-test-result', 'Gagal menghubungi URL: ' + err.message + '. Pastikan akses Web App disetel ke "Anyone".');
+            }
+        }
+
+        function saveDriveSettingsAndClose() {
+            normalizeDriveUrlInput();
+            if (el('drive-folder-name')) state.driveFolderName = el('drive-folder-name').value.trim() || 'StudioBooth Photos';
+            if (el('auto-upload-direct')) state.autoUploadDirect = el('auto-upload-direct').checked;
+            if (el('auto-upload-qr')) state.autoUploadQr = el('auto-upload-qr').checked;
+            if (el('upload-include-originals')) state.uploadIncludeOriginals = el('upload-include-originals').checked;
+            saveAppPreferences();
+            syncDriveUrlToBrowserAddress();
+            updateDriveBadge();
+            closeDriveSettingsModal();
+            showToast('Pengaturan Drive disimpan & disematkan ke URL', 'success');
+        }
+
+        function updateDriveBadge() {
+            const badge = el('drive-status-badge');
+            if (!badge) return;
+            if (state.driveWebAppUrl) {
+                badge.textContent = 'Drive: Terhubung';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/70';
+            } else {
+                badge.textContent = 'Drive: Belum Terhubung';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700';
+            }
+        }
+
+        function copyShareableDeviceLink() {
+            normalizeDriveUrlInput();
+            if (!state.driveWebAppUrl) {
+                showToast('Masukkan URL Google Apps Script (/exec) terlebih dahulu', 'error');
+                return;
+            }
+            const folderVal = (el('drive-folder-name') ? el('drive-folder-name').value.trim() : state.driveFolderName) || 'StudioBooth Photos';
+            const eventVal = (state.eventText || '').trim();
+
+            syncDriveUrlToBrowserAddress();
+            const urlObj = new URL(window.location.href.split('#')[0]);
+            urlObj.searchParams.set('driveUrl', state.driveWebAppUrl);
+            urlObj.searchParams.set('folder', folderVal);
+            if (eventVal) urlObj.searchParams.set('event', eventVal);
+
+            const shareUrl = urlObj.toString();
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            setElText('drive-test-result', '✓ Link siap pakai disalin! Buka link ini di HP/tablet/PC lain untuk langsung terhubung ke Google Drive.');
+            showToast('Link perangkat lain disalin!', 'success');
+        }
+
+        function exportHtmlWithEmbeddedDriveUrl() {
+            normalizeDriveUrlInput();
+            if (!state.driveWebAppUrl) {
+                showToast('Masukkan URL Google Apps Script (/exec) terlebih dahulu', 'error');
+                return;
+            }
+            const folderVal = (el('drive-folder-name') ? el('drive-folder-name').value.trim() : state.driveFolderName) || 'StudioBooth Photos';
+            const safeUrl = state.driveWebAppUrl.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safeFolder = folderVal.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+            const clonedDoc = document.documentElement.cloneNode(true);
+            const thumbGrid = clonedDoc.querySelector('#thumbnails-grid');
+            if (thumbGrid) thumbGrid.innerHTML = '';
+            const qrBox = clonedDoc.querySelector('#qr-code-box');
+            if (qrBox) qrBox.innerHTML = '';
+            const driveModal = clonedDoc.querySelector('#drive-modal');
+            if (driveModal) driveModal.classList.add('hidden');
+            const qrModal = clonedDoc.querySelector('#qr-modal');
+            if (qrModal) qrModal.classList.add('hidden');
+
+            let htmlSource = '<!DOCTYPE html>\n' + clonedDoc.outerHTML;
+            htmlSource = htmlSource.replace(
+                /const DEFAULT_DRIVE_CONFIG = \{[\s\S]*?\};/,
+                `const DEFAULT_DRIVE_CONFIG = {\n            webAppUrl: '${safeUrl}',\n            folderName: '${safeFolder}'\n        };`
+            );
+
+            const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
+            const downloadUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = 'StudioBooth_Pro_Drive_Ready.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(downloadUrl);
+
+            setElText('drive-test-result', '✓ File StudioBooth_Pro_Drive_Ready.html berhasil diunduh dengan URL /exec tertanam permanen di dalam kode.');
+            showToast('File HTML tertanam berhasil diunduh!', 'success');
+        }
+
+        function copyAppsScriptCode() {
+            const codeEl = el('apps-script-code');
+            if (!codeEl) return;
+            const ta = document.createElement('textarea');
+            ta.value = codeEl.textContent;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Code.gs disalin ke clipboard', 'success');
+        }
+
+        async function uploadToGoogleDrive(openQrAfter = true) {
+            if (!state.driveWebAppUrl) {
+                openDriveSettingsModal();
+                showToast('Atur URL Google Apps Script terlebih dahulu', 'error');
+                return;
+            }
+            const canvas = el('final-canvas');
+            if (!canvas) return;
+
+            const btn = el('btn-upload-drive');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Mengunggah...';
+            }
+
+            const baseFilename = buildEventFilename();
+            const editFilename = baseFilename.replace(/\.jpg$/i, '_EDIT.jpg');
+            const imageBase64 = setJpegDpi300(canvas.toDataURL('image/jpeg', 0.92));
+
+            const originalsPayload = [];
+            if (state.uploadIncludeOriginals) {
+                const requiredCount = getRequiredSlotCount();
+                const activePhotos = state.photos.slice(0, requiredCount).filter((p) => p && p.dataUrl);
+                activePhotos.forEach((photoObj, idx) => {
+                    const suffix = activePhotos.length > 1 ? `_ORIGINAL_${idx + 1}.jpg` : '_ORIGINAL.jpg';
+                    originalsPayload.push({
+                        filename: baseFilename.replace(/\.jpg$/i, suffix),
+                        imageBase64: setJpegDpi300(photoObj.dataUrl)
+                    });
+                });
+            }
+
+            try {
+                const response = await fetch(state.driveWebAppUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        folderName: state.driveFolderName || 'StudioBooth Photos',
+                        filename: editFilename,
+                        mimeType: 'image/jpeg',
+                        imageBase64,
+                        originals: originalsPayload
+                    })
+                });
+                const result = await response.json();
+                if (result && result.success && result.viewUrl) {
+                    state.lastUploadedUrl = result.viewUrl;
+                    state.lastUploadedFilename = editFilename;
+                    saveAppPreferences();
+                    const extraInfo = result.originalCount > 0 ? ` (+${result.originalCount} file original 3000×2003 @ 300 DPI)` : '';
+                    showToast('Tersimpan di Google Drive' + extraInfo + '!', 'success');
+                    if (openQrAfter) {
+                        showQrModal(result.viewUrl, editFilename);
+                    }
+                } else {
+                    throw new Error((result && result.error) || 'Upload gagal');
+                }
+            } catch (err) {
+                showToast('Gagal upload ke Drive: ' + err.message, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Drive & QR';
+                }
+            }
+        }
+
+        function showQrModal(url, filename) {
+            const modal = el('qr-modal');
+            const box = el('qr-code-box');
+            const link = el('qr-direct-link');
+            setElText('qr-file-caption', filename || '');
+            if (link) link.href = url;
+            if (box) {
+                box.innerHTML = '';
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(box, {
+                        text: url,
+                        width: 210,
+                        height: 210,
+                        colorDark: '#09090b',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }
+            }
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeQrModal() {
+            const modal = el('qr-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function copyQrLink() {
+            if (!state.lastUploadedUrl) return;
+            const ta = document.createElement('textarea');
+            ta.value = state.lastUploadedUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Link Google Drive disalin', 'success');
+        }
+
+        // ==========================================
+        // 9. INITIALIZATION ON WINDOW LOAD
+        // ==========================================
+        let appInitialized = false;
+        async function bootStudioBooth() {
+            if (appInitialized) return;
+            appInitialized = true;
+            await loadAppPreferences();
+            renderSlotThumbnails();
+            updateCompositeCanvas();
+            initCamera();
+        }
+
+        document.addEventListener('DOMContentLoaded', bootStudioBooth);
+        window.onload = bootStudioBooth;
+    </script>
+
+</body></html>
